@@ -407,8 +407,8 @@
       </div>
       <div class="settings-body">
         <p class="settings-desc">
-          On-device <strong>MobileNetV2 (~1.97M parameters)</strong> + live Wikipedia / iNaturalist / GBIF lookup work without a key.
-          Add your <strong>xAI Grok API key</strong> below for exact species identification of every plant photo and full native responses in 40+ languages (stored locally in your browser only).
+          On-device <strong>MobileNetV2 (~1.97M parameters)</strong> + 7-tier Wikipedia / iNaturalist / GBIF / Wikimedia Commons real photos work without any key.
+          Add your own personal <strong>xAI Grok API key</strong> below for exact photo ID of every plant and native responses in 42 languages (works directly inside <strong>Your-Planty.apk</strong> with zero browser CORS block).
         </p>
 
         <label class="settings-label" for="grok-key-input">
@@ -423,8 +423,12 @@
           <option value="grok-2-vision-1212">grok-2-vision-1212</option>
         </select>
 
+        <label class="settings-label" for="grok-proxy-input">Optional Proxy URL (Only needed on web browsers if CORS blocks api.x.ai)</label>
+        <input type="url" id="grok-proxy-input" placeholder="Leave blank inside Your-Planty.apk (native HTTP)" />
+
         <div class="settings-actions">
           <button id="save-settings-btn" class="btn-primary-warm">Save Settings</button>
+          <button id="test-grok-btn" class="btn-accent-warm">Test Key</button>
           <button id="clear-settings-btn" class="btn-mini">Clear Key</button>
         </div>
         <p id="settings-status" class="settings-status"></p>

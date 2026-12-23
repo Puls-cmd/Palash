@@ -45,10 +45,10 @@ jobs:
           mkdir -p www
           cp index.html styles.css app.js plant-engine.js three-scene.js i18n.js voice-ai.js manifest.json sw.js icon-192.png icon-512.png www/
 
-      - name: Initialize Capacitor 6 Android project
+      - name: Initialize Capacitor 6 Android project with native Voice plugins
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/text-to-speech@^6.1.0 @capacitor-community/speech-recognition@^6.0.0
           node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.palash.yourplanty", appName: "Your Planty", webDir: "www", server: { androidScheme: "https" } }, null, 2))'
           npx cap add android
           npx cap sync android

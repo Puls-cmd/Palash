@@ -68,6 +68,7 @@
   const settingsModal = document.getElementById('settings-modal');
   const grokKeyInput = document.getElementById('grok-key-input');
   const grokModelInput = document.getElementById('grok-model-input');
+  const grokProxyInput = document.getElementById('grok-proxy-input');
   const engineModePill = document.getElementById('engine-mode-pill');
 
   // 1. Language Selector (40+ Languages)
@@ -452,12 +453,17 @@
         video: { facingMode: cameraFacing, width: { ideal: 1280 }, height: { ideal: 960 } },
         audio: false,
       });
-      cameraVideo.srcObject = cameraStream;
-      await cameraVideo.play().catch(() => {});
-      startLiveNeuralLoop();
     } catch {
-      cameraLiveReadout.textContent = 'Camera permission denied or unavailable. Use Photo Upload instead.';
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } catch {
+        cameraLiveReadout.textContent = 'Camera permission denied or unavailable. Use Photo Upload instead.';
+        return;
+      }
     }
+    cameraVideo.srcObject = cameraStream;
+    await cameraVideo.play().catch(() => {});
+    startLiveNeuralLoop();
   }
 
   async function startLiveNeuralLoop() {
@@ -535,6 +541,9 @@
         toggleRightBtn.classList.add('active');
         switchTab('diagnosis');
         renderPlantReport(result, false);
+        if (window.innerWidth <= 1080) {
+          centerStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
         if (lang.short !== 'en' && !window.FloraEngine.getGrokKey()) {
           await translateDisplayedPlant(lang.short);
         }
@@ -691,6 +700,7 @@
   document.getElementById('open-settings-btn').addEventListener('click', () => {
     grokKeyInput.value = window.FloraEngine.getGrokKey();
     grokModelInput.value = window.FloraEngine.getGrokModel();
+    if (grokProxyInput) grokProxyInput.value = window.FloraEngine.getApiProxyUrl();
     document.getElementById('settings-status').textContent = '';
     settingsModal.classList.remove('hidden');
   });
@@ -700,14 +710,30 @@
   document.getElementById('save-settings-btn').addEventListener('click', () => {
     window.FloraEngine.setGrokKey(grokKeyInput.value);
     window.FloraEngine.setGrokModel(grokModelInput.value);
+    if (grokProxyInput) window.FloraEngine.setApiProxyUrl(grokProxyInput.value);
     updateEnginePill();
-    document.getElementById('settings-status').textContent = 'Saved. xAI Grok Vision engine is ready.';
+    document.getElementById('settings-status').textContent = 'Saved. Tap "Test Key" to verify connectivity.';
+  });
+  document.getElementById('test-grok-btn')?.addEventListener('click', async () => {
+    window.FloraEngine.setGrokKey(grokKeyInput.value);
+    window.FloraEngine.setGrokModel(grokModelInput.value);
+    if (grokProxyInput) window.FloraEngine.setApiProxyUrl(grokProxyInput.value);
+    updateEnginePill();
+    const status = document.getElementById('settings-status');
+    status.textContent = 'Testing xAI Grok connection...';
+    const res = await window.FloraEngine.testGrokConnection();
+    status.style.color = res.ok ? '#8be04e' : '#ff5e3a';
+    status.textContent = res.message;
   });
   document.getElementById('clear-settings-btn').addEventListener('click', () => {
     grokKeyInput.value = '';
+    if (grokProxyInput) grokProxyInput.value = '';
     window.FloraEngine.setGrokKey('');
+    window.FloraEngine.setApiProxyUrl('');
     updateEnginePill();
-    document.getElementById('settings-status').textContent = 'Cleared. Using local MobileNetV2 (~1.97M params) + Wikipedia/iNaturalist.';
+    const status = document.getElementById('settings-status');
+    status.style.color = '#8be04e';
+    status.textContent = 'Cleared. Using local MobileNetV2 (~1.97M params) + 7-tier plant photo lookup.';
   });
 
   // 12. PWA Registration & Install App Button (Hide inside native Android APK)

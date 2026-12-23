@@ -231,6 +231,53 @@
     if (model && model.trim()) localStorage.setItem('planty_grok_model', model.trim());
   }
 
+  function getApiProxyUrl() {
+    return (localStorage.getItem('planty_api_proxy_url') || '').trim();
+  }
+
+  function setApiProxyUrl(url) {
+    if (url && url.trim()) localStorage.setItem('planty_api_proxy_url', url.trim());
+    else localStorage.removeItem('planty_api_proxy_url');
+  }
+
+  function getNativeHttp() {
+    const cap = window.Capacitor;
+    if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
+      return cap.Plugins?.CapacitorHttp || null;
+    }
+    return null;
+  }
+
+  /**
+   * Fetch JSON with timeout + automatic native CapacitorHttp fallback inside the Android APK
+   * (bypasses WebView CORS without monkey-patching binary TensorFlow.js fetches!)
+   */
+  async function safeFetchJson(url, timeoutMs = 7000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      const nativeHttp = getNativeHttp();
+      if (nativeHttp) {
+        try {
+          const r = await nativeHttp.get({
+            url,
+            headers: { 'Accept': 'application/json', 'User-Agent': 'YourPlantyApp/1.0' },
+          });
+          if (r && r.status >= 200 && r.status < 300 && r.data) {
+            return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+          }
+        } catch { /* ignore */ }
+      }
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /**
    * Load real on-device MobileNetV2 (alpha 0.5 ~1.97M parameters) via TensorFlow.js
    */
@@ -344,37 +391,18 @@
     const candidates = [];
     const seen = new Set();
 
-    const safeFetchJson = async (url, timeoutMs = 6500) => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { signal: ctrl.signal });
-        if (!res.ok) return null;
-        return await res.json();
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timer);
-      }
-    };
-
     const primaryQuery = queries[0];
     const fallbackQuery = queries[1] || primaryQuery;
 
-    // Tier 1: Wikipedia REST Summary (fastest crisp photos)
+    // Tier 1: Wikipedia REST Summary (prefer verified thumbnail first so small images never 404 on /960px-!)
     await Promise.all(queries.slice(0, 2).map(async (q) => {
       const data = await safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
       if (!data || data.type === 'disambiguation') return;
       const thumb = data?.thumbnail?.source;
       const orig = data?.originalimage?.source;
       const title = data?.title || q;
-      // Prefer sized thumbnail (loads reliably & fast, avoids giant 15MB TIFF/PNG 429s) then original
-      if (thumb) {
-        const hiThumb = thumb.replace(/\/\d+px-/, '/960px-');
-        addCandidate(candidates, seen, hiThumb, 'Wikipedia Photo', 98, title);
-        addCandidate(candidates, seen, thumb, 'Wikipedia Photo', 95, title);
-      }
-      if (orig) addCandidate(candidates, seen, orig, 'Wikipedia Photo', 92, title);
+      if (thumb) addCandidate(candidates, seen, thumb, 'Wikipedia Photo', 98, title);
+      if (orig) addCandidate(candidates, seen, orig, 'Wikipedia Photo', 95, title);
     }));
 
     // Tier 2: Wikipedia Fuzzy Search + PageImages (catches typos, synonyms & rare common names)
@@ -569,11 +597,16 @@
 
   /**
    * xAI Grok API (OpenAI-compatible /v1/chat/completions)
+   * - Inside Your-Planty.apk (Android): routes through native CapacitorHttp (zero CORS!)
+   * - On web browsers: uses custom Proxy URL if set, otherwise attempts direct fetch and
+   *   surfaces a clear CORS explanation if the browser blocks api.x.ai.
    */
   async function callGrok(prompt, imageDataUrl = null, expectJson = false) {
     const key = getGrokKey();
     if (!key) return { text: null, error: 'NO_KEY' };
 
+    const proxyUrl = getApiProxyUrl();
+    const endpoint = proxyUrl || 'https://api.x.ai/v1/chat/completions';
     const preferredModel = getGrokModel();
     const models = [...new Set([preferredModel, 'grok-4.7', 'grok-2-vision-latest', 'grok-2-vision-1212'])];
 
@@ -584,44 +617,70 @@
         ]
       : prompt;
 
+    const nativeHttp = getNativeHttp();
     let lastError = 'Grok API request failed';
+
     for (const model of models) {
       for (const useFormat of (expectJson ? [true, false] : [false])) {
+        const body = {
+          model,
+          temperature: 0.3,
+          messages: [
+            { role: 'system', content: 'You are Your Planty AI, an expert global botanist and plant pathologist.' },
+            { role: 'user', content: userContent }
+          ]
+        };
+        if (useFormat) body.response_format = { type: 'json_object' };
+
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`
+        };
+
         try {
-          const body = {
-            model,
-            temperature: 0.3,
-            messages: [
-              { role: 'system', content: 'You are Your Planty AI, an expert global botanist and plant pathologist.' },
-              { role: 'user', content: userContent }
-            ]
-          };
-          if (useFormat) body.response_format = { type: 'json_object' };
-
-          const res = await fetch('https://api.x.ai/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${key}`
-            },
-            body: JSON.stringify(body)
-          });
-
-          const json = await res.json();
-          if (!res.ok) {
-            lastError = json?.error?.message || json?.error || `HTTP ${res.status}`;
-            if (useFormat && res.status === 400) continue; // retry without response_format
-            break;
+          if (nativeHttp && !proxyUrl) {
+            // Native Android HTTP call — completely bypasses WebView CORS!
+            const resp = await nativeHttp.post({ url: endpoint, headers, data: body });
+            const json = typeof resp?.data === 'string' ? JSON.parse(resp.data) : resp?.data;
+            if (!resp || resp.status < 200 || resp.status >= 300) {
+              lastError = json?.error?.message || json?.error || `HTTP ${resp?.status || 'ERR'}`;
+              if (useFormat && resp?.status === 400) continue;
+              break;
+            }
+            const text = json?.choices?.[0]?.message?.content;
+            if (text) return { text, error: null, model };
+          } else {
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(body)
+            });
+            const json = await res.json();
+            if (!res.ok) {
+              lastError = json?.error?.message || json?.error || `HTTP ${res.status}`;
+              if (useFormat && res.status === 400) continue;
+              break;
+            }
+            const text = json?.choices?.[0]?.message?.content;
+            if (text) return { text, error: null, model };
           }
-          const text = json?.choices?.[0]?.message?.content;
-          if (text) return { text, error: null, model };
         } catch (err) {
-          lastError = err.message || 'Network or CORS error calling api.x.ai';
+          lastError = !proxyUrl && !nativeHttp
+            ? 'Browser blocked api.x.ai (CORS). Use Your-Planty.apk on Android or add a Proxy URL in Settings.'
+            : (err.message || 'Network error calling Grok API');
           break;
         }
       }
     }
     return { text: null, error: lastError };
+  }
+
+  async function testGrokConnection() {
+    const key = getGrokKey();
+    if (!key) return { ok: false, message: 'Enter your xai-... API key first.' };
+    const { text, error, model } = await callGrok('Reply with exactly: OK', null, false);
+    if (text) return { ok: true, message: `Connected cleanly using ${model}.` };
+    return { ok: false, message: error || 'Connection failed.' };
   }
 
   /**
@@ -816,35 +875,26 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
     let gbifData = null;
     let inatTaxon = null;
 
-    try {
-      const [wikiRes, wikiSearchRes, gbifRes, inatRes] = await Promise.all([
-        fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`),
-        fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' plant')}&gsrlimit=2&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
-        fetch(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(q)}&kingdom=Plantae`),
-        fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&iconic_taxa=Plantae&per_page=2&is_active=true`)
-      ]);
-      if (wikiRes.ok) {
-        const wd = await wikiRes.json();
-        if (wd && wd.type !== 'disambiguation') wikiData = wd;
+    const [wdRaw, wsRaw, gbifRaw, inatRaw] = await Promise.all([
+      safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`),
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' plant')}&gsrlimit=2&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
+      safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(q)}&kingdom=Plantae`),
+      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&iconic_taxa=Plantae&per_page=2&is_active=true`)
+    ]);
+    if (wdRaw && wdRaw.type !== 'disambiguation') wikiData = wdRaw;
+    if (!wikiData && wsRaw) {
+      const bestPage = Object.values(wsRaw?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99))[0];
+      if (bestPage) {
+        wikiData = {
+          title: bestPage.title,
+          extract: bestPage.extract,
+          thumbnail: bestPage.thumbnail,
+          originalimage: bestPage.original,
+        };
       }
-      if (!wikiData && wikiSearchRes.ok) {
-        const ws = await wikiSearchRes.json();
-        const bestPage = Object.values(ws?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99))[0];
-        if (bestPage) {
-          wikiData = {
-            title: bestPage.title,
-            extract: bestPage.extract,
-            thumbnail: bestPage.thumbnail,
-            originalimage: bestPage.original,
-          };
-        }
-      }
-      if (gbifRes.ok) gbifData = await gbifRes.json();
-      if (inatRes.ok) {
-        const j = await inatRes.json();
-        inatTaxon = j?.results?.[0] || null;
-      }
-    } catch { /* network offline */ }
+    }
+    if (gbifRaw) gbifData = gbifRaw;
+    if (inatRaw) inatTaxon = inatRaw?.results?.[0] || null;
 
     const rawSci = gbifData?.canonicalName || inatTaxon?.name || stripBotanicalAuthor(gbifData?.scientificName) || wikiData?.title || q;
     const sciName = stripBotanicalAuthor(rawSci) || rawSci;
@@ -938,6 +988,9 @@ Respond warmly and concisely in ${langName} (2–4 clear sentences suitable for 
     setGrokKey,
     getGrokModel,
     setGrokModel,
+    getApiProxyUrl,
+    setApiProxyUrl,
+    testGrokConnection,
     loadNeuralModel,
     classifyWithNeuralNet,
     getNeuralStatus: () => neuralStatus,
