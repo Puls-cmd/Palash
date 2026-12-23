@@ -292,24 +292,51 @@
     }
   }
 
-  // Warm Thermal Pollen Embers
-  const particleCount = 190;
+  // Smooth Circular Radial Glow Texture (replaces harsh square particle dots)
+  function createGlowTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255, 240, 200, 1)');
+    grad.addColorStop(0.35, 'rgba(255, 175, 70, 0.75)');
+    grad.addColorStop(1, 'rgba(255, 110, 30, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+
+  // Warm Thermal Pollen Embers (Soft glowing orbs)
+  const particleCount = 150;
   const pGeo = new THREE.BufferGeometry();
   const pPositions = new Float32Array(particleCount * 3);
   for (let i = 0; i < particleCount; i++) {
-    pPositions[i * 3] = (Math.random() - 0.5) * 6.5;
-    pPositions[i * 3 + 1] = Math.random() * 4.2;
-    pPositions[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
+    pPositions[i * 3] = (Math.random() - 0.5) * 7.2;
+    pPositions[i * 3 + 1] = Math.random() * 4.5;
+    pPositions[i * 3 + 2] = (Math.random() - 0.5) * 7.2;
   }
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
   const pMat = new THREE.PointsMaterial({
-    color: 0xffb347,
-    size: 0.052,
+    color: 0xffb85c,
+    map: createGlowTexture(),
+    size: 0.16,
     transparent: true,
     opacity: 0.72,
+    depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
   scene.add(new THREE.Points(pGeo, pMat));
+
+  // Default to Real Photo Mode on the pedestal (hide geometric cone meshes)
+  let displayMode = 'photo';
+  function applyDisplayMode() {
+    const showModel = displayMode === 'model';
+    potGroup.visible = showModel;
+    plantGroup.visible = showModel;
+    pedestalGroup.position.y = showModel ? 0 : -0.65;
+  }
+  applyDisplayMode();
 
   function applyStateVisuals() {
     const { health, sun, water, humidity } = currentState;
@@ -382,6 +409,10 @@
         buildPlant(partial.archetype);
       }
       applyStateVisuals();
+    },
+    setDisplayMode(mode) {
+      displayMode = mode === 'model' ? 'model' : 'photo';
+      applyDisplayMode();
     },
     triggerScanSweep(durationMs = 2400) {
       scanActiveUntil = performance.now() + durationMs;
