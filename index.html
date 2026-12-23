@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1c110d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FLORA.AI 3D" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>FLORA.AI 3D — Botanical Vision &amp; Plant Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- TensorFlow.js & MobileNet v2 (alpha 0.5 ~1.97M parameters on-device vision) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+</head>
+<body>
+  <!-- Fullscreen 3D Solar-Botanical Scene -->
+  <div id="canvas-container">
+    <canvas id="three-canvas"></canvas>
+    <div class="vignette-overlay"></div>
+  </div>
+
+  <!-- Solid Fixed Top Navigation Bar (All Controls Centered in Middle) -->
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </span>
+        <span class="brand-title">FLORA<span class="accent">.AI</span> <span class="badge-3d">3D</span></span>
+      </div>
+
+      <div class="global-search-wrap">
+        <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input
+          type="text"
+          id="global-plant-search"
+          placeholder="Search any plant (Monstera, Lotus, Neem, Rose, Baobab)..."
+          data-i18n-placeholder="searchPlaceholder"
+          autocomplete="off"
+        />
+        <button id="global-search-btn" class="btn-solid-amber" data-i18n="lookupBtn">Search</button>
+      </div>
+
+      <div class="top-center-controls">
+        <button id="install-app-btn" class="btn-outline hidden" title="Install App">Install App</button>
+
+        <div class="lang-select-wrap" title="Select Language">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          <select id="language-select" aria-label="Language"></select>
+        </div>
+
+        <button id="voice-global-toggle" class="icon-btn active" title="Toggle Spoken AI Voice" aria-label="Toggle Voice">
+          <svg id="voice-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="voice-icon-off" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+
+        <button id="open-settings-btn" class="icon-btn" title="Grok API Settings" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Full-Length Left Sidebar: Scanner, Camera, Real Specimens & 3D Lab -->
+  <aside id="left-sidebar" class="sidebar sidebar-left">
+    <div class="sidebar-head">
+      <h2 data-i18n="scannerTitle">Specimen Scanner</h2>
+      <span class="engine-badge" id="engine-mode-pill">MobileNetV2 ~1.97M</span>
+    </div>
+
+    <div class="card max-card">
+      <div id="dropzone" class="dropzone">
+        <input type="file" id="file-input" accept="image/*" hidden />
+        <div id="upload-prompt" class="upload-prompt">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <p class="upload-main" data-i18n="dropTitle">Upload or drop plant photo</p>
+          <p class="upload-sub" data-i18n="dropSub">Neural scan + Grok Vision analysis</p>
+        </div>
+        <div id="preview-wrap" class="preview-wrap hidden">
+          <img id="preview-img" alt="Plant specimen preview" />
+          <div id="scan-laser" class="scan-laser hidden"></div>
+          <div class="preview-actions">
+            <button id="rescan-btn" class="btn-mini" data-i18n="rescan">Re-scan</button>
+            <button id="clear-img-btn" class="btn-mini danger">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="scanner-buttons">
+        <button id="camera-btn" class="btn-primary-warm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+          </svg>
+          <span data-i18n="liveCamera">Live Camera</span>
+        </button>
+        <button id="analyze-btn" class="btn-accent-warm" disabled>
+          <span data-i18n="diagnoseBtn">Diagnose Plant</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card max-card">
+      <div class="card-title-row">
+        <span class="section-label" data-i18n="quickDemo">Instant Specimens</span>
+        <span class="meta-mono">Real Photos</span>
+      </div>
+      <div class="demo-grid" id="demo-chips"></div>
+    </div>
+
+    <div class="card max-card">
+      <div class="card-title-row">
+        <span class="section-label" data-i18n="envSim">3D Environment Lab</span>
+        <button id="auto-rotate-btn" class="mini-toggle active">Auto Orbit</button>
+      </div>
+
+      <div class="slider-row">
+        <label data-i18n="sunlight">Sunlight</label>
+        <input type="range" id="sim-sun" min="10" max="100" value="78" />
+        <span class="val-mono" id="val-sun">78%</span>
+      </div>
+      <div class="slider-row">
+        <label data-i18n="hydration">Hydration</label>
+        <input type="range" id="sim-water" min="0" max="100" value="65" />
+        <span class="val-mono" id="val-water">65%</span>
+      </div>
+      <div class="slider-row">
+        <label data-i18n="humidity">Humidity</label>
+        <input type="range" id="sim-humidity" min="10" max="100" value="58" />
+        <span class="val-mono" id="val-humidity">58%</span>
+      </div>
+
+      <div class="archetype-row">
+        <span class="section-label-inline" data-i18n="model3d">3D Plant Form</span>
+        <div class="archetype-pills" id="archetype-pills">
+          <button class="arch-btn active" data-arch="tropical">Monstera</button>
+          <button class="arch-btn" data-arch="succulent">Aloe</button>
+          <button class="arch-btn" data-arch="fern">Fern</button>
+          <button class="arch-btn" data-arch="orchid">Orchid</button>
+          <button class="arch-btn" data-arch="bonsai">Bonsai</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center Bottom Floating Dock (Centered in Middle) -->
+  <nav class="bottom-dock">
+    <button id="toggle-left-btn" class="dock-btn active" title="Toggle Scanner Sidebar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>
+      </svg>
+      <span>Scanner</span>
+    </button>
+    <button id="dock-camera-btn" class="dock-btn dock-cta" title="Open Live Camera">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+      </svg>
+      <span>Camera</span>
+    </button>
+    <button id="dock-talk-btn" class="dock-btn" title="Open Talking AI">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+      </svg>
+      <span>Ask AI</span>
+    </button>
+    <button id="toggle-right-btn" class="dock-btn active" title="Toggle Plant Details Sidebar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>
+      </svg>
+      <span>Details</span>
+    </button>
+  </nav>
+
+  <!-- Full-Length Right Sidebar: Maximum-Size Cards with Real Plant Photo -->
+  <aside id="detail-drawer" class="sidebar sidebar-right">
+    <div class="tabs-bar">
+      <button class="tab-btn active" data-tab="diagnosis" data-i18n="tabDiagnosis">Overview</button>
+      <button class="tab-btn" data-tab="nurture" data-i18n="tabNurture">Care &amp; Safety</button>
+      <button class="tab-btn" data-tab="talk" data-i18n="tabTalk">Talking AI</button>
+    </div>
+
+    <!-- Tab 1: Overview -->
+    <div id="tab-diagnosis" class="tab-content active">
+      <!-- Real Plant Photograph Showcase (Maximum Card Size) -->
+      <div class="card max-card photo-hero-card">
+        <div class="real-photo-frame">
+          <img id="plant-real-photo" alt="Real plant photograph" />
+          <div id="photo-loading" class="photo-loading hidden">Loading real photo...</div>
+          <span class="photo-source-tag" id="photo-source-tag">Real Specimen</span>
+          <div class="health-pill-overlay" id="condition-badge">Thriving &amp; Healthy</div>
+        </div>
+        <div class="photo-hero-meta">
+          <div class="health-ring-wrap">
+            <svg class="health-ring" viewBox="0 0 100 100">
+              <circle class="ring-bg" cx="50" cy="50" r="42" />
+              <circle id="health-ring-progress" class="ring-progress" cx="50" cy="50" r="42" />
+            </svg>
+            <div class="health-score-text">
+              <span id="health-score">94</span><small>%</small>
+            </div>
+          </div>
+          <div class="plant-identity">
+            <h2 id="plant-common-name">Monstera Deliciosa</h2>
+            <p class="sci-name" id="plant-sci-name">Monstera deliciosa • Araceae</p>
+            <p class="telemetry-line" id="telemetry-text">Health Score 94% • Verified Record</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card max-card" id="neural-match-card" style="display:none;">
+        <span class="info-label">Neural Vision Matches (MobileNetV2 ~1.97M)</span>
+        <div id="neural-predictions" class="neural-predictions"></div>
+      </div>
+
+      <div class="card max-card">
+        <span class="info-label" data-i18n="originLabel">Native Origin &amp; Habitat</span>
+        <p class="card-body-lg" id="plant-origin">Tropical rainforests of Southern Mexico &amp; Panama</p>
+      </div>
+
+      <div class="card max-card">
+        <span class="info-label" data-i18n="conditionLabel">Current Health Condition</span>
+        <p class="card-body-lg" id="plant-condition-detail">Vibrant chlorophyll levels, strong fenestrated foliage, and balanced turgor pressure.</p>
+      </div>
+
+      <div class="card max-card">
+        <span class="info-label" data-i18n="aboutLabel">Botanical Profile</span>
+        <p class="card-body-lg" id="plant-description">Known as the Swiss Cheese Plant, Monstera deliciosa is an evergreen tropical vine that uses aerial roots to climb host trees in humid canopies.</p>
+      </div>
+
+      <button id="speak-report-btn" class="btn-primary-warm full-w lg-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <span data-i18n="speakReportBtn">Speak Full Diagnosis</span>
+      </button>
+    </div>
+
+    <!-- Tab 2: Care & Safety -->
+    <div id="tab-nurture" class="tab-content">
+      <div class="card max-card safety-banner" id="safety-banner">
+        <span class="safety-badge" id="safety-badge">CAUTION</span>
+        <div>
+          <strong id="safety-title">Mildly Toxic to Pets &amp; Children</strong>
+          <p id="safety-detail">Contains insoluble calcium oxalates. Keep out of reach of cats, dogs, and toddlers.</p>
+        </div>
+      </div>
+
+      <div class="card max-card care-card-max">
+        <span class="care-label" data-i18n="careWater">Watering Schedule</span>
+        <p class="card-body-lg" id="care-water">Every 7–10 days when top 2 inches of soil are dry.</p>
+      </div>
+
+      <div class="card max-card care-card-max">
+        <span class="care-label" data-i18n="careLight">Sunlight Requirement</span>
+        <p class="card-body-lg" id="care-light">Bright, indirect filtered light. Avoid harsh midday sun.</p>
+      </div>
+
+      <div class="card max-card care-card-max">
+        <span class="care-label" data-i18n="careSoil">Soil &amp; Substrate</span>
+        <p class="card-body-lg" id="care-soil">Chunky, well-draining aroid mix (peat, perlite, orchid bark).</p>
+      </div>
+
+      <div class="card max-card care-card-max">
+        <span class="care-label" data-i18n="careTemp">Temperature &amp; Humidity</span>
+        <p class="card-body-lg" id="care-temp">18°C–29°C • 60%+ humidity.</p>
+      </div>
+
+      <div class="card max-card">
+        <span class="info-label" data-i18n="nurtureChecklist">How to Keep Safe &amp; Nurture</span>
+        <ul id="nurture-steps" class="nurture-list"></ul>
+      </div>
+    </div>
+
+    <!-- Tab 3: Talking AI -->
+    <div id="tab-talk" class="tab-content">
+      <div class="card max-card voice-orb-stage">
+        <div id="ai-voice-orb" class="ai-voice-orb">
+          <div class="orb-wave"></div>
+          <div class="orb-wave delay"></div>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div class="voice-status" id="voice-status-text" data-i18n="voiceReady">
+          Dr. Flora AI is ready to speak and listen
+        </div>
+        <button id="stop-voice-btn" class="btn-mini">Stop Audio</button>
+      </div>
+
+      <div id="chat-messages" class="chat-messages">
+        <div class="chat-msg ai">
+          <div class="msg-bubble">
+            Hello. I am Dr. Flora, powered by xAI Grok and multilingual voice synthesis. Ask anything about this plant or any species on Earth by typing or tapping the microphone.
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-input-row">
+        <button id="mic-btn" class="mic-btn" title="Speak to AI" aria-label="Microphone">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </button>
+        <input
+          type="text"
+          id="chat-input"
+          placeholder="Ask Dr. Flora anything..."
+          data-i18n-placeholder="chatPlaceholder"
+        />
+        <button id="send-chat-btn" class="btn-solid-amber">Send</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Live Camera Modal with Neural Vision HUD -->
+  <div id="camera-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 data-i18n="cameraTitle">Live Neural Plant Camera</h3>
+          <p class="camera-sub" id="camera-model-status">Loading MobileNetV2 (~1.97M parameters)...</p>
+        </div>
+        <div class="camera-head-actions">
+          <button id="flip-camera-btn" class="btn-mini">Flip Camera</button>
+          <button id="close-camera-btn" class="btn-mini danger">Close</button>
+        </div>
+      </div>
+      <div class="camera-viewport">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-reticle"></div>
+        <div class="camera-live-readout" id="camera-live-readout">
+          Point camera at leaves, flowers, or full plant
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="capture-photo-btn" class="btn-primary-warm full-w lg-btn" data-i18n="captureBtn">
+          Capture &amp; Recognize Plant
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal: xAI Grok API -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>xAI Grok API &amp; Vision Engine</h3>
+        <button id="close-settings-btn" class="btn-mini danger">Close</button>
+      </div>
+      <div class="settings-body">
+        <p class="settings-desc">
+          On-device <strong>MobileNetV2 (~1.97M parameters)</strong> + live Wikipedia / iNaturalist / GBIF lookup work without a key.
+          Add your <strong>xAI Grok API key</strong> below for exact species identification of every plant photo and full native responses in 40+ languages (stored locally in your browser only).
+        </p>
+
+        <label class="settings-label" for="grok-key-input">
+          xAI Grok API Key (Get key at <a href="https://console.x.ai" target="_blank" rel="noopener">console.x.ai</a>)
+        </label>
+        <input type="password" id="grok-key-input" placeholder="xai-..." />
+
+        <label class="settings-label" for="grok-model-input">Grok Vision Model</label>
+        <select id="grok-model-input">
+          <option value="grok-4.7">grok-4.7 (Default Vision &amp; Reasoning)</option>
+          <option value="grok-2-vision-latest">grok-2-vision-latest</option>
+          <option value="grok-2-vision-1212">grok-2-vision-1212</option>
+        </select>
+
+        <div class="settings-actions">
+          <button id="save-settings-btn" class="btn-primary-warm">Save Settings</button>
+          <button id="clear-settings-btn" class="btn-mini">Clear Key</button>
+        </div>
+        <p id="settings-status" class="settings-status"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Modules -->
+  <script src="i18n.js"></script>
+  <script src="three-scene.js"></script>
+  <script src="plant-engine.js"></script>
+  <script src="voice-ai.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
