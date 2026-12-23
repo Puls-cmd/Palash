@@ -44,6 +44,18 @@
   const plantRealPhoto = document.getElementById('plant-real-photo');
   const photoLoading = document.getElementById('photo-loading');
   const photoSourceTag = document.getElementById('photo-source-tag');
+  const centerStage = document.getElementById('center-plant-stage');
+  const stageFrame = document.getElementById('stage-frame');
+  const stageRealPhoto = document.getElementById('stage-real-photo');
+  const stagePhotoLoading = document.getElementById('stage-photo-loading');
+  const stageScanLaser = document.getElementById('stage-scan-laser');
+  const stageSourceBadge = document.getElementById('stage-source-badge');
+  const stageHealthBadge = document.getElementById('stage-health-badge');
+  const stageCommonName = document.getElementById('stage-common-name');
+  const stageSciName = document.getElementById('stage-sci-name');
+  const stageModeSwitch = document.getElementById('stage-mode-switch');
+  const installModal = document.getElementById('install-modal');
+  let activeDisplayMode = 'photo';
   const neuralMatchCard = document.getElementById('neural-match-card');
   const neuralPredContainer = document.getElementById('neural-predictions');
 
@@ -77,32 +89,41 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // 3. Real Plant Photo Loader
+  function applyStagePhoto(url, sourceLabel) {
+    if (url) {
+      plantRealPhoto.src = url;
+      stageRealPhoto.src = url;
+      photoSourceTag.textContent = sourceLabel || 'Real Photo';
+      stageSourceBadge.textContent = sourceLabel || 'Real Photo';
+    }
+    photoLoading.classList.add('hidden');
+    stagePhotoLoading.classList.add('hidden');
+  }
+
+  // 3. Real Plant Photo Loader (updates both right card AND center pedestal stage)
   async function loadRealPhotoForPlant(plant) {
     if (plant.uploadedPhoto) {
-      plantRealPhoto.src = plant.uploadedPhoto;
-      photoSourceTag.textContent = plant.photoSource || 'Captured Specimen';
-      photoLoading.classList.add('hidden');
+      applyStagePhoto(plant.uploadedPhoto, plant.photoSource || 'Captured Specimen');
       return;
     }
 
     if (plant.thumbnailUrl) {
-      plantRealPhoto.src = plant.thumbnailUrl;
-      photoSourceTag.textContent = plant.photoSource || 'Verified Photo';
-      photoLoading.classList.add('hidden');
+      applyStagePhoto(plant.thumbnailUrl, plant.photoSource || 'Real Photo');
       return;
     }
 
     photoLoading.classList.remove('hidden');
+    stagePhotoLoading.classList.remove('hidden');
     const fetched = await window.FloraEngine.fetchRealPlantImage(plant.scientificName, plant.commonName);
-    photoLoading.classList.add('hidden');
     if (currentPlant.commonName === plant.commonName && fetched?.url) {
       plant.thumbnailUrl = fetched.url;
       plant.photoSource = fetched.source;
-      plantRealPhoto.src = fetched.url;
-      photoSourceTag.textContent = fetched.source;
+      applyStagePhoto(fetched.url, fetched.source);
     } else if (currentPlant.commonName === plant.commonName) {
+      photoLoading.classList.add('hidden');
+      stagePhotoLoading.classList.add('hidden');
       photoSourceTag.textContent = 'No Photo Found';
+      stageSourceBadge.textContent = 'No Photo Found';
     }
   }
 
@@ -125,6 +146,12 @@
     const badge = document.getElementById('condition-badge');
     badge.textContent = plant.conditionTitle;
     badge.className = `health-pill-overlay ${plant.conditionStatus || 'healthy'}`;
+
+    // Sync center pedestal stage caption & health badge
+    stageCommonName.textContent = plant.commonName;
+    stageSciName.textContent = plant.scientificName;
+    stageHealthBadge.textContent = `${score}% Health`;
+    stageHealthBadge.className = `stage-health-badge ${plant.conditionStatus || 'healthy'}`;
 
     document.getElementById('telemetry-text').textContent =
       `Health ${score}% • ${plant.family || 'Plantae'}`;
@@ -168,7 +195,10 @@
     // Load real photo for this plant
     loadRealPhotoForPlant(plant);
 
-    // Sync 3D model
+    // Keep real photo visible on the pedestal when loading any plant
+    if (plant.uploadedPhoto || plant.thumbnailUrl) {
+      setCenterDisplayMode('photo');
+    }
     const arch = plant.archetype || 'tropical';
     document.querySelectorAll('.arch-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.arch === arch);
@@ -252,8 +282,7 @@
       spec.photoSource = fetched.source;
       img.src = fetched.url;
       if (currentPlant.id === spec.id && !currentPlant.uploadedPhoto) {
-        plantRealPhoto.src = fetched.url;
-        photoSourceTag.textContent = fetched.source;
+        applyStagePhoto(fetched.url, fetched.source);
       }
     }
   });
@@ -298,6 +327,7 @@
   async function runPhotoDiagnosis() {
     if (!uploadedImageDataUrl) return;
     scanLaser.classList.remove('hidden');
+    stageScanLaser.classList.remove('hidden');
     window.Flora3D.triggerScanSweep(2400);
     analyzeBtn.disabled = true;
     const origText = analyzeBtn.textContent;
@@ -316,6 +346,7 @@
       speakCurrentReport();
     } finally {
       scanLaser.classList.add('hidden');
+      stageScanLaser.classList.add('hidden');
       analyzeBtn.disabled = false;
       analyzeBtn.textContent = origText;
     }
@@ -443,8 +474,43 @@
       water: Number(simWater.value),
       humidity: Number(simHumidity.value),
     });
+    // Live lighting/moisture filter on the real plant photo on the pedestal
+    const brightness = (0.72 + (Number(simSun.value) / 100) * 0.42).toFixed(2);
+    const saturate = (0.65 + (Number(simWater.value) / 100) * 0.55).toFixed(2);
+    stageRealPhoto.style.filter = `brightness(${brightness}) saturate(${saturate})`;
   }
   [simSun, simWater, simHumidity].forEach((s) => s.addEventListener('input', syncEnvSliders));
+
+  // Real Photo vs 3D Model Toggle
+  function setCenterDisplayMode(mode) {
+    activeDisplayMode = mode === 'model' ? 'model' : 'photo';
+    window.Flora3D.setDisplayMode(activeDisplayMode);
+    centerStage.classList.toggle('model-only', activeDisplayMode === 'model');
+    stageModeSwitch.textContent = activeDisplayMode === 'photo' ? '3D Model' : 'Real Photo';
+    document.querySelectorAll('.mode-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mode === activeDisplayMode);
+    });
+  }
+  document.querySelectorAll('.mode-btn').forEach((b) => {
+    b.addEventListener('click', () => setCenterDisplayMode(b.dataset.mode));
+  });
+  stageModeSwitch.addEventListener('click', () => {
+    setCenterDisplayMode(activeDisplayMode === 'photo' ? 'model' : 'photo');
+  });
+
+  // Subtle Interactive 3D Parallax Tilt on Center Real Plant Photo
+  centerStage.addEventListener('mousemove', (e) => {
+    if (activeDisplayMode !== 'photo') return;
+    const rect = stageFrame.getBoundingClientRect();
+    const dx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width * 0.8);
+    const dy = (e.clientY - (rect.top + rect.height / 2)) / (rect.height * 0.8);
+    const rx = Math.max(-8, Math.min(8, -dy * 9));
+    const ry = Math.max(-10, Math.min(10, dx * 11));
+    stageFrame.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+  });
+  centerStage.addEventListener('mouseleave', () => {
+    stageFrame.style.transform = 'rotateX(0deg) rotateY(0deg)';
+  });
 
   autoRotateBtn.addEventListener('click', () => {
     autoRotateBtn.classList.toggle('active');
@@ -456,16 +522,19 @@
       document.querySelectorAll('.arch-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       window.Flora3D.setPlantState({ archetype: btn.dataset.arch });
+      setCenterDisplayMode('model');
     });
   });
 
   toggleLeftBtn.addEventListener('click', () => {
     const isCollapsed = leftSidebar.classList.toggle('collapsed');
     toggleLeftBtn.classList.toggle('active', !isCollapsed);
+    centerStage.classList.toggle('left-collapsed', isCollapsed);
   });
   toggleRightBtn.addEventListener('click', () => {
     const isCollapsed = rightSidebar.classList.toggle('collapsed');
     toggleRightBtn.classList.toggle('active', !isCollapsed);
+    centerStage.classList.toggle('right-collapsed', isCollapsed);
   });
   document.getElementById('dock-talk-btn').addEventListener('click', () => {
     rightSidebar.classList.remove('collapsed');
@@ -553,7 +622,7 @@
     document.getElementById('settings-status').textContent = 'Cleared. Using local MobileNetV2 (~1.97M params) + Wikipedia/iNaturalist.';
   });
 
-  // 12. PWA Registration & Install Button
+  // 12. PWA Registration & Install App Button (Always Accessible)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
@@ -562,14 +631,19 @@
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    installBtn?.classList.remove('hidden');
+    installBtn.textContent = 'Install App';
   });
   installBtn?.addEventListener('click', async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    installBtn.classList.add('hidden');
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+    } else {
+      installModal.classList.remove('hidden');
+    }
+  });
+  document.getElementById('close-install-btn')?.addEventListener('click', () => {
+    installModal.classList.add('hidden');
   });
 
   // Boot
