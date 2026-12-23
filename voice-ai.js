@@ -15,7 +15,7 @@
   let isListening = false;
   let speechQueueId = 0;
 
-  const orbEl = () => document.getElementById('ai-voice-orb');
+  const orbEl = () => document.getElementById('ai-voice-indicator');
   const statusEl = () => document.getElementById('voice-status-text');
 
   function getNativeTTS() {

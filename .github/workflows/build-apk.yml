@@ -9,7 +9,6 @@ on:
       - 'styles.css'
       - 'app.js'
       - 'plant-engine.js'
-      - 'three-scene.js'
       - 'i18n.js'
       - 'voice-ai.js'
       - 'manifest.json'
@@ -43,7 +42,7 @@ jobs:
       - name: Prepare web assets in www/
         run: |
           mkdir -p www
-          cp index.html styles.css app.js plant-engine.js three-scene.js i18n.js voice-ai.js manifest.json sw.js icon-192.png icon-512.png www/
+          cp index.html styles.css app.js plant-engine.js i18n.js voice-ai.js manifest.json sw.js icon-192.png icon-512.png www/
 
       - name: Initialize Capacitor 6 Android project with native Voice plugins
         run: |

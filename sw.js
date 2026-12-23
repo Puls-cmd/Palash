@@ -1,10 +1,9 @@
-const CACHE_NAME = 'your-planty-v9';
+const CACHE_NAME = 'your-planty-v10';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
-  './three-scene.js',
   './plant-engine.js',
   './voice-ai.js',
   './i18n.js',

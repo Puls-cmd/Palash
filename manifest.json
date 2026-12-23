@@ -1,12 +1,12 @@
 {
-  "name": "Your Planty — 3D Plant Doctor",
+  "name": "Your Planty — Plant Vision",
   "short_name": "Your Planty",
-  "description": "3D Botanical Vision, Real Plant Photography, Health Diagnosis, Care Guide & Multilingual Talking AI",
+  "description": "Fast 2D Plant Vision, Real Plant Photography, Health Diagnosis, Care Guide & Multilingual Talking AI",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#100907",
+  "background_color": "#120a07",
   "theme_color": "#1c110d",
   "categories": ["education", "utilities", "lifestyle"],
   "icons": [

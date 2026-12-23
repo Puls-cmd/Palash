@@ -1,11 +1,14 @@
 /**
- * Your Planty — Plant Vision, xAI Grok API, MobileNetV2 (~1.97M params) & Real Image Engine
+ * Your Planty — Fast 2D Plant Vision, Multi-Provider AI & 7-Tier Real Photo Engine
  *
  * Recognition Stack:
- * 1) xAI Grok Vision API (https://api.x.ai/v1/chat/completions) when user adds xai-... key
- * 2) On-device TensorFlow.js MobileNet v2 (alpha: 0.5, ~1.97M parameters) for real-time camera & photo inference
- * 3) Live Wikipedia + iNaturalist + GBIF APIs for real plant photographs, taxonomy, and profiles (no key needed)
- * 4) HTML5 Canvas chlorophyll/chlorosis/necrosis pixel health analyzer
+ * 1) Auto-detected Vision AI (compressed max 800px JPEG, <150 KB for fast mobile scans):
+ *    - OpenRouter Free Vision (sk-or-... -> openrouter/free + Nemotron VL :free)
+ *    - Google Gemini Flash Free (AIza... -> gemini-2.5-flash / 2.0-flash / 1.5-flash)
+ *    - xAI Grok Vision (xai-... -> grok-4.7 / grok-2-vision-latest)
+ *    Uses native CapacitorHttp inside Your-Planty.apk to avoid WebView CORS blocks!
+ * 2) 7-Tier Real Plant Photo Waterfall (Wikipedia -> Wiki Search -> iNaturalist -> Observations -> GBIF -> Commons)
+ * 3) Fast local Canvas chlorophyll/chlorosis/necrosis health analyzer (~15ms, zero downloads)
  */
 (function () {
   const SPECIMENS = [
@@ -617,10 +620,79 @@
   }
 
   /**
+   * Compress & resize phone camera/gallery photos to max 800px JPEG (~60-140 KB)
+   * so free vision models (OpenRouter / Gemini / Grok) respond fast without 413/timeouts.
+   */
+  function compressImageForAI(dataUrl, maxDim = 800, quality = 0.78) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const srcW = img.naturalWidth || img.width || 640;
+        const srcH = img.naturalHeight || img.height || 480;
+        const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+        const w = Math.max(16, Math.round(srcW * scale));
+        const h = Math.max(16, Math.round(srcH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  /**
+   * Safely parse JSON even when free vision models emit <think> blocks, markdown fences,
+   * or extra explanation text around the JSON object.
+   */
+  function extractJsonObject(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    let cleaned = raw
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/```json\s*/gi, '')
+      .replace(/```/g, '')
+      .trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch { /* fall through to balanced brace search */ }
+
+    const start = cleaned.indexOf('{');
+    if (start === -1) return null;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let i = start; i < cleaned.length; i++) {
+      const ch = cleaned[i];
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (inStr) continue;
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const slice = cleaned.slice(start, i + 1);
+          try { return JSON.parse(slice); } catch { return null; }
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
    * Multi-provider Vision AI (auto-detected by key prefix):
-   * - AIza...  -> Google Gemini Flash (free tier at aistudio.google.com/apikey)
+   * - AIza...   -> Google Gemini Flash (free tier at aistudio.google.com/apikey)
    * - sk-or-... -> OpenRouter Free Vision Router (openrouter/free at openrouter.ai/keys)
-   * - xai-...  -> xAI Grok Vision (console.x.ai)
+   * - xai-...   -> xAI Grok Vision (console.x.ai)
    * Uses native CapacitorHttp inside Your-Planty.apk to avoid WebView CORS blocks!
    */
   async function callGrok(prompt, imageDataUrl = null, expectJson = false) {
@@ -643,7 +715,7 @@
       let lastErr = 'Gemini API request failed';
       for (const model of models) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-        const generationConfig = { temperature: 0.3 };
+        const generationConfig = { temperature: 0.25 };
         if (expectJson) generationConfig.responseMimeType = 'application/json';
         try {
           const { ok, status, json } = await postJsonSmart(url, { 'Content-Type': 'application/json' }, {
@@ -658,7 +730,7 @@
           if (text) return { text, error: null, model: `Gemini (${model})` };
         } catch (err) {
           lastErr = !nativeHttp
-            ? 'Browser blocked Gemini CORS. Use Your-Planty.apk on Android (native HTTP works directly!).'
+            ? 'Browser blocked Gemini CORS. Use Your-Planty.apk on Android.'
             : (err.message || 'Network error calling Gemini API');
           break;
         }
@@ -672,13 +744,14 @@
       ? 'https://openrouter.ai/api/v1/chat/completions'
       : 'https://api.x.ai/v1/chat/completions');
     const models = isOpenRouter
-      ? ['openrouter/free', 'nvidia/nemotron-nano-12b-v2-vl:free', 'google/gemma-3-12b-it:free']
+      ? ['openrouter/free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free']
       : [...new Set([getGrokModel(), 'grok-4.7', 'grok-2-vision-latest', 'grok-2-vision-1212'])];
 
+    // Place text before image_url and omit detail:'high' for maximum free vision compatibility
     const userContent = imageDataUrl
       ? [
           { type: 'text', text: prompt },
-          { type: 'image_url', image_url: { url: imageDataUrl, detail: 'high' } }
+          { type: 'image_url', image_url: { url: imageDataUrl } }
         ]
       : prompt;
 
@@ -696,9 +769,10 @@
       for (const useFormat of (expectJson && !isOpenRouter ? [true, false] : [false])) {
         const body = {
           model,
-          temperature: 0.3,
+          temperature: 0.25,
+          max_tokens: 900,
           messages: [
-            { role: 'system', content: 'You are Your Planty AI, an expert global botanist and plant pathologist.' },
+            { role: 'system', content: 'You are Your Planty AI, an expert global botanist. When asked for JSON, output ONLY raw valid JSON with no markdown or extra text.' },
             { role: 'user', content: userContent }
           ]
         };
@@ -711,7 +785,10 @@
             if (useFormat && status === 400) continue;
             break;
           }
-          const text = json?.choices?.[0]?.message?.content;
+          const content = json?.choices?.[0]?.message?.content;
+          const text = Array.isArray(content)
+            ? content.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('\n').trim()
+            : content;
           if (text) return { text, error: null, model: isOpenRouter ? `OpenRouter (${model})` : `Grok (${model})` };
         } catch (err) {
           lastError = !proxyUrl && !nativeHttp
@@ -733,71 +810,93 @@
   }
 
   /**
-   * Diagnose an uploaded or camera-captured plant photo
+   * Diagnose an uploaded or camera-captured plant photo (Fast 2D + compressed AI vision)
    */
   async function diagnosePhoto(imageDataUrl, langName = 'English', filenameHint = '') {
-    let grokFailReason = null;
+    let aiErrorReason = null;
+    const compactDataUrl = await compressImageForAI(imageDataUrl, 800, 0.78);
+    const metrics = await analyzeImagePixels(compactDataUrl);
 
     if (getGrokKey()) {
-      const prompt = `Analyze this plant photograph precisely.
-Respond ONLY with valid JSON (no markdown fences) in ${langName} with these exact keys:
+      const prompt = `Identify the plant in this photo accurately. If unsure, give your best botanical identification.
+Reply ONLY with a single JSON object in ${langName} with these exact keys (no markdown fences, no extra text):
 {
-  "commonName": "exact common plant name",
+  "commonName": "exact common name",
   "scientificName": "Latin binomial name",
   "family": "botanical family",
-  "archetype": "flower" | "tropical" | "succulent" | "fern" | "bonsai",
-  "origin": "native region and climate habitat",
-  "healthScore": number (0-100),
+  "origin": "native region and habitat",
+  "healthScore": ${metrics.healthScore},
   "conditionTitle": "short 2-4 word health status",
-  "conditionStatus": "healthy" | "warning" | "critical",
-  "conditionDetail": "detailed visual diagnosis of leaf vigor, yellowing, spots, pests, or hydration",
-  "description": "rich 2-sentence botanical profile",
-  "safety": { "safe": boolean, "title": "short safety badge", "detail": "toxicity and safety guidance for pets and children" },
+  "conditionStatus": "healthy" or "warning" or "critical",
+  "conditionDetail": "visual diagnosis of leaf health, spots, pests, or watering",
+  "description": "2 concise sentences describing this plant",
+  "safety": { "safe": true or false, "title": "pet/child safety badge", "detail": "toxicity and handling note" },
   "water": "watering schedule",
-  "light": "light requirements",
-  "soil": "ideal substrate mix",
+  "light": "light needs",
+  "soil": "ideal soil mix",
   "temp": "temperature and humidity range",
   "nurtureSteps": ["step 1", "step 2", "step 3", "step 4"]
 }`;
-      const { text: raw, error: apiError } = await callGrok(prompt, imageDataUrl, true);
+      const { text: raw, error: apiError, model: usedModel } = await callGrok(prompt, compactDataUrl, true);
       if (raw) {
-        try {
-          const cleaned = raw.replace(/```json|```/g, '').trim();
-          const parsed = JSON.parse(cleaned);
-          parsed.uploadedPhoto = imageDataUrl;
-          parsed.photoSource = 'Captured Specimen (Grok Vision)';
+        const parsed = extractJsonObject(raw);
+        if (parsed && (parsed.commonName || parsed.scientificName)) {
+          parsed.commonName = parsed.commonName || parsed.scientificName;
+          parsed.scientificName = parsed.scientificName || parsed.commonName;
+          parsed.family = parsed.family || 'Plantae';
+          parsed.healthScore = Number.isFinite(Number(parsed.healthScore)) ? Math.max(5, Math.min(100, Math.round(Number(parsed.healthScore)))) : metrics.healthScore;
+          parsed.conditionStatus = ['healthy', 'warning', 'critical'].includes(parsed.conditionStatus) ? parsed.conditionStatus : 'healthy';
+          parsed.safety = parsed.safety || { safe: true, title: 'Verify Cultivar Safety', detail: 'Confirm exact toxicity before placing near pets or children.' };
+          parsed.nurtureSteps = Array.isArray(parsed.nurtureSteps) && parsed.nurtureSteps.length ? parsed.nurtureSteps : ['Check soil moisture before watering.', 'Provide bright indirect light.', 'Inspect leaves weekly for pests.'];
+          parsed.uploadedPhoto = compactDataUrl;
+          parsed.photoSource = `Captured (${usedModel || 'AI Vision'})`;
           return parsed;
-        } catch {
-          grokFailReason = 'Malformed JSON response';
         }
+        // Plain-text rescue if a free model ignored JSON formatting
+        const plain = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        if (plain.length > 12) {
+          const firstLine = plain.split('\n')[0].replace(/[*#:-]+/g, '').trim().slice(0, 60);
+          return {
+            commonName: firstLine || 'Identified Plant',
+            scientificName: usedModel || 'AI Vision Result',
+            family: 'Botanical Analysis',
+            origin: 'See botanical profile below for full AI answer.',
+            healthScore: metrics.healthScore,
+            conditionTitle: 'AI Visual Diagnosis',
+            conditionStatus: metrics.healthScore >= 75 ? 'healthy' : metrics.healthScore >= 50 ? 'warning' : 'critical',
+            conditionDetail: plain.slice(0, 260),
+            description: plain.slice(0, 420),
+            safety: { safe: true, title: 'Verify Species Safety', detail: 'Keep away from pets and children until exact species toxicity is confirmed.' },
+            water: 'Water when top 1–2 inches of soil feel dry.',
+            light: 'Match species-specific sunlight guidance.',
+            soil: 'Well-draining potting mix.',
+            temp: '18°C–28°C ambient range.',
+            nurtureSteps: ['Verify drainage holes and moisture depth.', 'Inspect leaf undersides for pests.', 'Follow the AI care notes above.'],
+            uploadedPhoto: compactDataUrl,
+            photoSource: `Captured (${usedModel || 'AI Vision'})`,
+          };
+        }
+        aiErrorReason = 'AI returned an unreadable response — try Re-scan.';
       } else {
-        grokFailReason = apiError;
+        aiErrorReason = apiError;
       }
     }
 
-    // Run real on-device MobileNetV2 (~1.97M params) + Canvas pixel health scan
-    const [metrics, imgEl] = await Promise.all([
-      analyzeImagePixels(imageDataUrl),
-      dataUrlToImage(imageDataUrl)
-    ]);
-    const neuralPreds = imgEl ? await classifyWithNeuralNet(imgEl, 3) : [];
-
     let conditionStatus = 'healthy';
     let conditionTitle = 'Healthy Foliage';
-    let conditionDetail = `Chlorophyll scan detected ${Math.round(metrics.greenRatio * 100)}% vibrant green tissue with minimal visual stress.`;
-
+    let conditionDetail = `Leaf scan detected ${Math.round(metrics.greenRatio * 100)}% healthy green tissue with minimal stress markers.`;
     if (metrics.healthScore < 55) {
       conditionStatus = 'critical';
       conditionTitle = 'Moisture or Nutrient Stress';
-      conditionDetail = `Elevated yellowing/browning detected (${metrics.yellowPixels + metrics.brownPixels} stressed regions). Inspect soil drainage and leaf undersides immediately.`;
+      conditionDetail = `Elevated yellowing/browning detected (${metrics.yellowPixels + metrics.brownPixels} stressed regions). Inspect watering and drainage immediately.`;
     } else if (metrics.healthScore < 78) {
       conditionStatus = 'warning';
       conditionTitle = 'Mild Chlorosis / Dryness';
-      conditionDetail = 'Moderate chlorophyll fade detected. Check moisture 2 inches deep and verify balanced indirect light.';
+      conditionDetail = 'Moderate chlorophyll fade detected. Check soil moisture 2 inches deep and verify light exposure.';
     }
 
-    // Check filename hint against built-in specimens first
-    const hint = filenameHint.toLowerCase();
+    // Check filename hint against built-in specimens
+    const hint = (filenameHint || '').toLowerCase();
     const matchedSpecimen = SPECIMENS.find((s) => hint.includes(s.id) || hint.includes(s.commonName.toLowerCase()));
     if (matchedSpecimen) {
       return {
@@ -806,74 +905,44 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with these exac
         conditionStatus,
         conditionTitle,
         conditionDetail,
-        neuralPreds,
-        uploadedPhoto: imageDataUrl,
+        uploadedPhoto: compactDataUrl,
         photoSource: 'Uploaded Specimen',
       };
     }
 
-    // Try matching top neural label cleanly if confidence >= 35%
-    const topPred = neuralPreds[0];
-    if (topPred && topPred.confidence >= 35) {
-      const enriched = await lookupAnyPlant(topPred.label, langName, true);
-      if (enriched) {
-        return {
-          ...enriched,
-          healthScore: metrics.healthScore,
-          conditionStatus,
-          conditionTitle,
-          conditionDetail,
-          neuralPreds,
-          uploadedPhoto: imageDataUrl,
-          photoSource: `Captured (${topPred.label} ${topPred.confidence}%)`,
-        };
-      }
-    }
-
     const isFlowering = metrics.flowerRatio > 0.08;
     const isLowGreen = metrics.greenRatio < 0.35 && !isFlowering;
-    const visualArchetype = isFlowering ? 'flower' : isLowGreen ? 'succulent' : 'tropical';
-    const visualLabel = topPred
-      ? `${topPred.label} (Local Scan)`
-      : isFlowering
-        ? 'Flowering Plant Specimen'
-        : isLowGreen
-          ? 'Succulent / Woody Specimen'
-          : 'Broadleaf Foliage Specimen';
-
     return {
-      commonName: visualLabel,
-      scientificName: grokFailReason
-        ? `AI Key Error: ${grokFailReason}`
-        : 'Add free AIza... key in Settings for exact species ID',
-      family: neuralPreds.length ? 'MobileNetV2 (~1.97M params)' : 'Visual Health Scan',
-      archetype: visualArchetype,
-      origin: 'Search the exact species above or connect your xAI Grok API key in Settings.',
+      commonName: isFlowering ? 'Flowering Plant' : isLowGreen ? 'Succulent / Woody Plant' : 'Broadleaf Foliage Plant',
+      scientificName: aiErrorReason ? `API Error: ${aiErrorReason}` : 'API Key Required for Exact Species Name',
+      family: 'Fast 2D Health Scan',
+      origin: 'Open Settings to add a free OpenRouter (sk-or-...) or Gemini (AIza...) key for exact species identification.',
       healthScore: metrics.healthScore,
       conditionStatus,
       conditionTitle,
       conditionDetail,
-      description: grokFailReason
-        ? `AI Vision returned an error (${grokFailReason}). Showing local MobileNetV2 and Canvas health results.`
-        : 'Analyzed locally with MobileNetV2 (~1.97M parameters) and pixel chlorophyll scan. Add a free Gemini (AIza...) or OpenRouter (sk-or-...) key in Settings for exact species accuracy on every plant photo.',
+      description: aiErrorReason
+        ? `Could not reach Vision AI (${aiErrorReason}). Showing instant 2D pixel chlorophyll health analysis.`
+        : 'Your Planty measured chlorophyll health locally in milliseconds. For exact naming of any plant photo you capture, add a free OpenRouter (sk-or-...) or Google Gemini (AIza...) key in Settings — or type the plant name in the Search bar above.',
       safety: {
         safe: true,
         title: 'Species Unconfirmed — Handle Safely',
         detail: 'Keep unconfirmed plants away from pets and children until exact species identity is verified.'
       },
-      water: isLowGreen ? 'Water sparingly when substrate is dry 2–3 inches deep.' : 'Water when top 1–2 inches of soil feel dry; ensure open drainage.',
-      light: isFlowering ? 'Bright, indirect sunlight (5–6 hours daily).' : 'Bright, filtered indirect light.',
+      water: isLowGreen ? 'Water sparingly when soil dries 2–3 inches deep.' : 'Water when top 1–2 inches of soil feel dry; ensure open drainage.',
+      light: isFlowering ? 'Bright indirect sunlight (5–6 hours daily).' : 'Bright filtered indirect light.',
       soil: 'Well-draining, aerated potting mix.',
       temp: '18°C–28°C with balanced ambient humidity.',
       nurtureSteps: [
-        'Open Settings and add your xAI Grok API key for full vision identification in any language.',
-        'Or select a Neural Vision Match below or search the plant name above to pull real Wikipedia/iNaturalist records.',
+        'Tap Settings and paste a free OpenRouter (sk-or-...) or Google Gemini (AIza...) key, then tap Re-scan.',
+        'Or search the plant name in the top bar to load real Wikipedia/iNaturalist/GBIF records.',
         'Check pot drainage holes and remove damaged or yellowing leaves.',
-        'Tune sunlight, hydration, and humidity in the 3D Environment Lab.'
+        'Retake photo in bright daylight with one leaf or flower filling the frame.'
       ],
-      neuralPreds,
-      uploadedPhoto: imageDataUrl,
-      photoSource: 'Captured Specimen',
+      needsKeyHint: true,
+      apiErrorMessage: aiErrorReason || null,
+      uploadedPhoto: compactDataUrl,
+      photoSource: 'Captured Photo (Local Scan)',
     };
   }
 
@@ -907,11 +976,11 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
 }`;
       const { text: raw } = await callGrok(prompt, null, true);
       if (raw) {
-        try {
-          const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+        const parsed = extractJsonObject(raw);
+        if (parsed && (parsed.commonName || parsed.scientificName)) {
           parsed.rawQuery = q;
           return parsed;
-        } catch { /* fall through to public APIs */ }
+        }
       }
     }
 
@@ -1041,6 +1110,7 @@ Respond warmly and concisely in ${langName} (2–4 clear sentences suitable for 
     setApiProxyUrl,
     detectProvider,
     testGrokConnection,
+    compressImageForAI,
     loadNeuralModel,
     classifyWithNeuralNet,
     getNeuralStatus: () => neuralStatus,
