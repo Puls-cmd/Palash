@@ -1,0 +1,140 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'plant-engine.js'
+      - 'three-scene.js'
+      - 'i18n.js'
+      - 'voice-ai.js'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'icon-192.png'
+      - 'icon-512.png'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare web assets in www/
+        run: |
+          mkdir -p www
+          cp index.html styles.css app.js plant-engine.js three-scene.js i18n.js voice-ai.js manifest.json sw.js icon-192.png icon-512.png www/
+
+      - name: Initialize Capacitor 6 Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.palash.floraai3d", appName: "FLORA.AI 3D", webDir: "www", server: { androidScheme: "https" } }, null, 2))'
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure Android permissions and custom app icons
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, sys
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+              '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+          ]
+          missing = [p for p in perms if p not in xml]
+          if missing:
+              xml = xml.replace("<application", "\n    ".join(missing) + "\n\n    <application", 1)
+              with open(manifest_path, "w", encoding="utf-8") as f:
+                  f.write(xml)
+          PY
+
+          python3 -m pip install --quiet pillow || true
+          python3 - <<'PY'
+          import os, shutil
+          try:
+              from PIL import Image
+              img = Image.open("icon-512.png").convert("RGBA")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              res_root = "android/app/src/main/res"
+              for folder, px in sizes.items():
+                  d = os.path.join(res_root, folder)
+                  os.makedirs(d, exist_ok=True)
+                  resized = img.resize((px, px), Image.LANCZOS)
+                  resized.save(os.path.join(d, "ic_launcher.png"))
+                  resized.save(os.path.join(d, "ic_launcher_round.png"))
+                  resized.save(os.path.join(d, "ic_launcher_foreground.png"))
+              anydpi = os.path.join(res_root, "mipmap-anydpi-v26")
+              if os.path.isdir(anydpi):
+                  shutil.rmtree(anydpi)
+              print("Icons updated successfully")
+          except Exception as e:
+              print("Icon step skipped:", e)
+          PY
+
+      - name: Accept Android licenses and build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare FLORA-AI-3D.apk
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk FLORA-AI-3D.apk
+          ls -lh FLORA-AI-3D.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLORA-AI-3D-APK
+          path: FLORA-AI-3D.apk
+
+      - name: Publish GitHub Release with direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0-apk >/dev/null 2>&1; then
+            gh release upload v1.0-apk FLORA-AI-3D.apk --clobber
+          else
+            gh release create v1.0-apk FLORA-AI-3D.apk \
+              --title "FLORA.AI 3D — Android APK" \
+              --notes "Download FLORA-AI-3D.apk and open it on your Android phone to install. (Enable 'Install unknown apps' if prompted.)"
+          fi
