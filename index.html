@@ -27,6 +27,27 @@
   <div id="canvas-container">
     <canvas id="three-canvas"></canvas>
     <div class="vignette-overlay"></div>
+
+    <!-- Center Real Plant Photo Stage (Anchored over 3D Pedestal) -->
+    <div id="center-plant-stage" class="center-plant-stage">
+      <div id="stage-frame" class="stage-frame">
+        <div class="stage-photo-wrap">
+          <img id="stage-real-photo" alt="Real plant specimen" />
+          <div id="stage-photo-loading" class="photo-loading hidden">Loading real plant image...</div>
+          <div id="stage-scan-laser" class="scan-laser hidden"></div>
+          <span class="stage-source-badge" id="stage-source-badge">Real Photo</span>
+          <span class="stage-health-badge" id="stage-health-badge">94% Health</span>
+        </div>
+        <div class="stage-caption">
+          <div class="stage-caption-text">
+            <strong id="stage-common-name">Monstera Deliciosa</strong>
+            <span id="stage-sci-name">Monstera deliciosa</span>
+          </div>
+          <button id="stage-mode-switch" class="stage-switch-btn" title="Switch between Real Photo and 3D Model">3D Model</button>
+        </div>
+      </div>
+      <div class="stage-pedestal-glow"></div>
+    </div>
   </div>
 
   <!-- Solid Fixed Top Navigation Bar (All Controls Centered in Middle) -->
@@ -57,7 +78,7 @@
       </div>
 
       <div class="top-center-controls">
-        <button id="install-app-btn" class="btn-outline hidden" title="Install App">Install App</button>
+        <button id="install-app-btn" class="btn-outline" title="Install as App">Install App</button>
 
         <div class="lang-select-wrap" title="Select Language">
           <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -152,6 +173,14 @@
         <label data-i18n="humidity">Humidity</label>
         <input type="range" id="sim-humidity" min="10" max="100" value="58" />
         <span class="val-mono" id="val-humidity">58%</span>
+      </div>
+
+      <div class="archetype-row">
+        <span class="section-label-inline">Center Pedestal Display</span>
+        <div class="archetype-pills" id="display-mode-pills">
+          <button class="mode-btn active" data-mode="photo">Real Photo</button>
+          <button class="mode-btn" data-mode="model">3D Model</button>
+        </div>
       </div>
 
       <div class="archetype-row">
@@ -394,6 +423,39 @@
           <button id="clear-settings-btn" class="btn-mini">Clear Key</button>
         </div>
         <p id="settings-status" class="settings-status"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install App Guide Modal (Android / iPhone / Desktop PWA) -->
+  <div id="install-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Install FLORA.AI 3D App</h3>
+        <button id="close-install-btn" class="btn-mini danger">Close</button>
+      </div>
+      <div class="settings-body">
+        <p class="settings-desc">
+          Install FLORA.AI 3D as a standalone app with its own home-screen icon, fullscreen view, and offline caching:
+        </p>
+        <div class="install-steps">
+          <div class="install-step-item">
+            <strong>Android (Chrome / Edge)</strong>
+            <p>Tap the browser menu (three dots) and select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+          </div>
+          <div class="install-step-item">
+            <strong>iPhone / iPad (Safari)</strong>
+            <p>Tap the <strong>Share</strong> button, scroll down, and tap <strong>Add to Home Screen</strong>.</p>
+          </div>
+          <div class="install-step-item">
+            <strong>Windows / Mac (Chrome / Edge)</strong>
+            <p>Click the <strong>Install</strong> icon on the right side of the browser address bar.</p>
+          </div>
+          <div class="install-step-item">
+            <strong>Android APK File</strong>
+            <p>Paste your live GitHub Pages or Netlify URL into <a href="https://www.pwabuilder.com/" target="_blank" rel="noopener">pwabuilder.com</a> and export an Android APK package.</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
