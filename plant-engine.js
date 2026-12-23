@@ -595,20 +595,85 @@
     });
   }
 
+  function detectProvider(key = getGrokKey()) {
+    const k = (key || '').trim();
+    if (!k) return 'none';
+    if (k.startsWith('AIza')) return 'gemini';
+    if (k.startsWith('sk-or-')) return 'openrouter';
+    return 'grok';
+  }
+
+  async function postJsonSmart(url, headers, body) {
+    const nativeHttp = getNativeHttp();
+    if (nativeHttp) {
+      const resp = await nativeHttp.post({ url, headers, data: body });
+      const json = typeof resp?.data === 'string' ? JSON.parse(resp.data) : resp?.data;
+      return { ok: resp && resp.status >= 200 && resp.status < 300, status: resp?.status || 0, json };
+    }
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    let json = null;
+    try { json = await res.json(); } catch { json = null; }
+    return { ok: res.ok, status: res.status, json };
+  }
+
   /**
-   * xAI Grok API (OpenAI-compatible /v1/chat/completions)
-   * - Inside Your-Planty.apk (Android): routes through native CapacitorHttp (zero CORS!)
-   * - On web browsers: uses custom Proxy URL if set, otherwise attempts direct fetch and
-   *   surfaces a clear CORS explanation if the browser blocks api.x.ai.
+   * Multi-provider Vision AI (auto-detected by key prefix):
+   * - AIza...  -> Google Gemini Flash (free tier at aistudio.google.com/apikey)
+   * - sk-or-... -> OpenRouter Free Vision Router (openrouter/free at openrouter.ai/keys)
+   * - xai-...  -> xAI Grok Vision (console.x.ai)
+   * Uses native CapacitorHttp inside Your-Planty.apk to avoid WebView CORS blocks!
    */
   async function callGrok(prompt, imageDataUrl = null, expectJson = false) {
     const key = getGrokKey();
     if (!key) return { text: null, error: 'NO_KEY' };
 
+    const provider = detectProvider(key);
     const proxyUrl = getApiProxyUrl();
-    const endpoint = proxyUrl || 'https://api.x.ai/v1/chat/completions';
-    const preferredModel = getGrokModel();
-    const models = [...new Set([preferredModel, 'grok-4.7', 'grok-2-vision-latest', 'grok-2-vision-1212'])];
+    const nativeHttp = getNativeHttp();
+
+    // 1. Google Gemini (Free AIza... key)
+    if (provider === 'gemini') {
+      const parts = [{ text: prompt }];
+      if (imageDataUrl) {
+        const [meta, base64] = imageDataUrl.split(',');
+        const mimeType = meta?.match(/:(.*?);/)?.[1] || 'image/jpeg';
+        parts.push({ inline_data: { mime_type: mimeType, data: base64 } });
+      }
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      let lastErr = 'Gemini API request failed';
+      for (const model of models) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+        const generationConfig = { temperature: 0.3 };
+        if (expectJson) generationConfig.responseMimeType = 'application/json';
+        try {
+          const { ok, status, json } = await postJsonSmart(url, { 'Content-Type': 'application/json' }, {
+            contents: [{ parts }],
+            generationConfig,
+          });
+          if (!ok) {
+            lastErr = json?.error?.message || `HTTP ${status}`;
+            continue;
+          }
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) return { text, error: null, model: `Gemini (${model})` };
+        } catch (err) {
+          lastErr = !nativeHttp
+            ? 'Browser blocked Gemini CORS. Use Your-Planty.apk on Android (native HTTP works directly!).'
+            : (err.message || 'Network error calling Gemini API');
+          break;
+        }
+      }
+      return { text: null, error: lastErr };
+    }
+
+    // 2. OpenRouter Free Vision (sk-or-... key) or 3. xAI Grok (xai-... key)
+    const isOpenRouter = provider === 'openrouter';
+    const endpoint = proxyUrl || (isOpenRouter
+      ? 'https://openrouter.ai/api/v1/chat/completions'
+      : 'https://api.x.ai/v1/chat/completions');
+    const models = isOpenRouter
+      ? ['openrouter/free', 'nvidia/nemotron-nano-12b-v2-vl:free', 'google/gemma-3-12b-it:free']
+      : [...new Set([getGrokModel(), 'grok-4.7', 'grok-2-vision-latest', 'grok-2-vision-1212'])];
 
     const userContent = imageDataUrl
       ? [
@@ -617,11 +682,18 @@
         ]
       : prompt;
 
-    const nativeHttp = getNativeHttp();
-    let lastError = 'Grok API request failed';
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`,
+    };
+    if (isOpenRouter) {
+      headers['HTTP-Referer'] = 'https://puls-cmd.github.io/Palash/';
+      headers['X-Title'] = 'Your Planty';
+    }
 
+    let lastError = `${isOpenRouter ? 'OpenRouter' : 'Grok'} API request failed`;
     for (const model of models) {
-      for (const useFormat of (expectJson ? [true, false] : [false])) {
+      for (const useFormat of (expectJson && !isOpenRouter ? [true, false] : [false])) {
         const body = {
           model,
           temperature: 0.3,
@@ -632,42 +704,19 @@
         };
         if (useFormat) body.response_format = { type: 'json_object' };
 
-        const headers = {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${key}`
-        };
-
         try {
-          if (nativeHttp && !proxyUrl) {
-            // Native Android HTTP call — completely bypasses WebView CORS!
-            const resp = await nativeHttp.post({ url: endpoint, headers, data: body });
-            const json = typeof resp?.data === 'string' ? JSON.parse(resp.data) : resp?.data;
-            if (!resp || resp.status < 200 || resp.status >= 300) {
-              lastError = json?.error?.message || json?.error || `HTTP ${resp?.status || 'ERR'}`;
-              if (useFormat && resp?.status === 400) continue;
-              break;
-            }
-            const text = json?.choices?.[0]?.message?.content;
-            if (text) return { text, error: null, model };
-          } else {
-            const res = await fetch(endpoint, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify(body)
-            });
-            const json = await res.json();
-            if (!res.ok) {
-              lastError = json?.error?.message || json?.error || `HTTP ${res.status}`;
-              if (useFormat && res.status === 400) continue;
-              break;
-            }
-            const text = json?.choices?.[0]?.message?.content;
-            if (text) return { text, error: null, model };
+          const { ok, status, json } = await postJsonSmart(endpoint, headers, body);
+          if (!ok) {
+            lastError = json?.error?.message || json?.error || `HTTP ${status}`;
+            if (useFormat && status === 400) continue;
+            break;
           }
+          const text = json?.choices?.[0]?.message?.content;
+          if (text) return { text, error: null, model: isOpenRouter ? `OpenRouter (${model})` : `Grok (${model})` };
         } catch (err) {
           lastError = !proxyUrl && !nativeHttp
-            ? 'Browser blocked api.x.ai (CORS). Use Your-Planty.apk on Android or add a Proxy URL in Settings.'
-            : (err.message || 'Network error calling Grok API');
+            ? `Browser blocked ${isOpenRouter ? 'openrouter.ai' : 'api.x.ai'} (CORS). Use Your-Planty.apk on Android or add a Proxy URL in Settings.`
+            : (err.message || 'Network error calling AI API');
           break;
         }
       }
@@ -677,7 +726,7 @@
 
   async function testGrokConnection() {
     const key = getGrokKey();
-    if (!key) return { ok: false, message: 'Enter your xai-... API key first.' };
+    if (!key) return { ok: false, message: 'Paste a free AIza... (Gemini), sk-or-... (OpenRouter), or xai-... (Grok) key first.' };
     const { text, error, model } = await callGrok('Reply with exactly: OK', null, false);
     if (text) return { ok: true, message: `Connected cleanly using ${model}.` };
     return { ok: false, message: error || 'Connection failed.' };
@@ -795,8 +844,8 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with these exac
     return {
       commonName: visualLabel,
       scientificName: grokFailReason
-        ? `Grok API Error: ${grokFailReason}`
-        : 'Add xAI Grok key in Settings for exact species ID',
+        ? `AI Key Error: ${grokFailReason}`
+        : 'Add free AIza... key in Settings for exact species ID',
       family: neuralPreds.length ? 'MobileNetV2 (~1.97M params)' : 'Visual Health Scan',
       archetype: visualArchetype,
       origin: 'Search the exact species above or connect your xAI Grok API key in Settings.',
@@ -805,8 +854,8 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with these exac
       conditionTitle,
       conditionDetail,
       description: grokFailReason
-        ? `Grok Vision returned an error (${grokFailReason}). Showing local MobileNetV2 and Canvas health results.`
-        : 'Analyzed locally with MobileNetV2 (~1.97M parameters) and pixel chlorophyll scan. Add an xAI Grok API key in Settings for full species accuracy on every plant photo.',
+        ? `AI Vision returned an error (${grokFailReason}). Showing local MobileNetV2 and Canvas health results.`
+        : 'Analyzed locally with MobileNetV2 (~1.97M parameters) and pixel chlorophyll scan. Add a free Gemini (AIza...) or OpenRouter (sk-or-...) key in Settings for exact species accuracy on every plant photo.',
       safety: {
         safe: true,
         title: 'Species Unconfirmed — Handle Safely',
@@ -990,6 +1039,7 @@ Respond warmly and concisely in ${langName} (2–4 clear sentences suitable for 
     setGrokModel,
     getApiProxyUrl,
     setApiProxyUrl,
+    detectProvider,
     testGrokConnection,
     loadNeuralModel,
     classifyWithNeuralNet,

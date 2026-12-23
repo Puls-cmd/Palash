@@ -469,7 +469,7 @@
   async function startLiveNeuralLoop() {
     clearInterval(liveDetectTimer);
     cameraModelStatus.textContent = window.FloraEngine.getGrokKey()
-      ? 'Grok Vision + MobileNetV2 (~1.97M params)'
+      ? `${engineModePill.textContent} + MobileNetV2 (~1.97M params)`
       : 'Loading MobileNetV2 (~1.97M params)...';
 
     const model = await window.FloraEngine.loadNeuralModel((msg) => {
@@ -691,10 +691,13 @@
     voiceIconOff.classList.toggle('hidden', next);
   });
 
-  // 11. xAI Grok Settings Modal
+  // 11. Multi-Provider AI Settings Modal (Gemini Free / OpenRouter Free / Grok)
   function updateEnginePill() {
-    const hasKey = Boolean(window.FloraEngine.getGrokKey());
-    engineModePill.textContent = hasKey ? 'Grok Vision Active' : 'MobileNetV2 ~1.97M';
+    const prov = window.FloraEngine.detectProvider();
+    if (prov === 'gemini') engineModePill.textContent = 'Gemini Free Active';
+    else if (prov === 'openrouter') engineModePill.textContent = 'OpenRouter Free Active';
+    else if (prov === 'grok') engineModePill.textContent = 'Grok Vision Active';
+    else engineModePill.textContent = 'MobileNetV2 ~1.97M';
   }
 
   document.getElementById('open-settings-btn').addEventListener('click', () => {
@@ -720,7 +723,7 @@
     if (grokProxyInput) window.FloraEngine.setApiProxyUrl(grokProxyInput.value);
     updateEnginePill();
     const status = document.getElementById('settings-status');
-    status.textContent = 'Testing xAI Grok connection...';
+    status.textContent = 'Testing AI API connection...';
     const res = await window.FloraEngine.testGrokConnection();
     status.style.color = res.ok ? '#8be04e' : '#ff5e3a';
     status.textContent = res.message;

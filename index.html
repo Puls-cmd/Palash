@@ -402,19 +402,19 @@
   <div id="settings-modal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>xAI Grok API &amp; Vision Engine</h3>
+        <h3>AI Vision Key (Free or Paid)</h3>
         <button id="close-settings-btn" class="btn-mini danger">Close</button>
       </div>
       <div class="settings-body">
         <p class="settings-desc">
-          On-device <strong>MobileNetV2 (~1.97M parameters)</strong> + 7-tier Wikipedia / iNaturalist / GBIF / Wikimedia Commons real photos work without any key.
-          Add your own personal <strong>xAI Grok API key</strong> below for exact photo ID of every plant and native responses in 42 languages (works directly inside <strong>Your-Planty.apk</strong> with zero browser CORS block).
+          Paste <strong>any one</strong> key below — auto-detected automatically (works with zero CORS block inside <strong>Your-Planty.apk</strong>):<br />
+          • <strong>Free (No card):</strong> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> (<code>AIza...</code> Gemini Flash)<br />
+          • <strong>Free (No card):</strong> <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a> (<code>sk-or-...</code> free vision router)<br />
+          • <strong>Paid/Personal:</strong> <a href="https://console.x.ai" target="_blank" rel="noopener">xAI Console</a> (<code>xai-...</code> Grok Vision)
         </p>
 
-        <label class="settings-label" for="grok-key-input">
-          xAI Grok API Key (Get key at <a href="https://console.x.ai" target="_blank" rel="noopener">console.x.ai</a>)
-        </label>
-        <input type="password" id="grok-key-input" placeholder="xai-..." />
+        <label class="settings-label" for="grok-key-input">API Key (Stored locally on your device only)</label>
+        <input type="password" id="grok-key-input" placeholder="AIza... (Free Gemini)  or  sk-or-...  or  xai-..." />
 
         <label class="settings-label" for="grok-model-input">Grok Vision Model</label>
         <select id="grok-model-input">
