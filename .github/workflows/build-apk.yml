@@ -40,9 +40,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Prepare web assets in www/
         run: |
           mkdir -p www
@@ -52,14 +49,13 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.palash.floraai3d", appName: "FLORA.AI 3D", webDir: "www", server: { androidScheme: "https" } }, null, 2))'
+          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.palash.yourplanty", appName: "Your Planty", webDir: "www", server: { androidScheme: "https" } }, null, 2))'
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android permissions and custom app icons
+      - name: Configure Android permissions, TTS/Speech queries, and app icons
         run: |
           python3 - <<'PY'
-          import os, subprocess, sys
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
@@ -76,65 +72,91 @@ jobs:
           missing = [p for p in perms if p not in xml]
           if missing:
               xml = xml.replace("<application", "\n    ".join(missing) + "\n\n    <application", 1)
-              with open(manifest_path, "w", encoding="utf-8") as f:
-                  f.write(xml)
+
+          if "TTS_SERVICE" not in xml:
+              queries_block = (
+                  "    <queries>\n"
+                  "        <intent>\n"
+                  "            <action android:name=\"android.intent.action.TTS_SERVICE\" />\n"
+                  "        </intent>\n"
+                  "        <intent>\n"
+                  "            <action android:name=\"android.speech.RecognitionService\" />\n"
+                  "        </intent>\n"
+                  "    </queries>\n\n"
+              )
+              xml = xml.replace("<application", queries_block + "    <application", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(xml)
+          print("AndroidManifest.xml configured.")
           PY
 
           python3 -m pip install --quiet pillow || true
           python3 - <<'PY'
           import os, shutil
-          try:
-              from PIL import Image
-              img = Image.open("icon-512.png").convert("RGBA")
-              sizes = {
-                  "mipmap-mdpi": 48,
-                  "mipmap-hdpi": 72,
-                  "mipmap-xhdpi": 96,
-                  "mipmap-xxhdpi": 144,
-                  "mipmap-xxxhdpi": 192,
-              }
-              res_root = "android/app/src/main/res"
-              for folder, px in sizes.items():
-                  d = os.path.join(res_root, folder)
-                  os.makedirs(d, exist_ok=True)
-                  resized = img.resize((px, px), Image.LANCZOS)
-                  resized.save(os.path.join(d, "ic_launcher.png"))
-                  resized.save(os.path.join(d, "ic_launcher_round.png"))
-                  resized.save(os.path.join(d, "ic_launcher_foreground.png"))
-              anydpi = os.path.join(res_root, "mipmap-anydpi-v26")
-              if os.path.isdir(anydpi):
-                  shutil.rmtree(anydpi)
-              print("Icons updated successfully")
-          except Exception as e:
-              print("Icon step skipped:", e)
+          from PIL import Image
+          img = Image.open("icon-512.png").convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_root = "android/app/src/main/res"
+          for folder, px in sizes.items():
+              d = os.path.join(res_root, folder)
+              os.makedirs(d, exist_ok=True)
+              resized = img.resize((px, px), Image.LANCZOS)
+              resized.save(os.path.join(d, "ic_launcher.png"))
+              resized.save(os.path.join(d, "ic_launcher_round.png"))
+              resized.save(os.path.join(d, "ic_launcher_foreground.png"))
+          anydpi = os.path.join(res_root, "mipmap-anydpi-v26")
+          if os.path.isdir(anydpi):
+              shutil.rmtree(anydpi)
+          print("App icons updated.")
           PY
 
-      - name: Accept Android licenses and build APK
+      - name: Accept Android licenses and build Your-Planty.apk
         working-directory: android
         run: |
           chmod +x gradlew
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+            "$SDKM" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
+          fi
           ./gradlew assembleDebug --no-daemon
 
-      - name: Prepare FLORA-AI-3D.apk
+      - name: Prepare Your-Planty.apk
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk FLORA-AI-3D.apk
-          ls -lh FLORA-AI-3D.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk Your-Planty.apk
+          ls -lh Your-Planty.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FLORA-AI-3D-APK
-          path: FLORA-AI-3D.apk
+          name: Your-Planty-APK
+          path: Your-Planty.apk
 
       - name: Publish GitHub Release with direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view v1.0-apk >/dev/null 2>&1; then
-            gh release upload v1.0-apk FLORA-AI-3D.apk --clobber
+            gh release edit v1.0-apk \
+              --title "Your Planty — Android APK" \
+              --notes "Download **Your-Planty.apk** and tap it on your Android phone to install. (Enable 'Install unknown apps' if prompted.)"
+            gh release delete-asset v1.0-apk FLORA-AI-3D.apk -y >/dev/null 2>&1 || true
+            gh release upload v1.0-apk Your-Planty.apk --clobber
           else
-            gh release create v1.0-apk FLORA-AI-3D.apk \
-              --title "FLORA.AI 3D — Android APK" \
-              --notes "Download FLORA-AI-3D.apk and open it on your Android phone to install. (Enable 'Install unknown apps' if prompted.)"
+            gh release create v1.0-apk Your-Planty.apk \
+              --title "Your Planty — Android APK" \
+              --notes "Download **Your-Planty.apk** and tap it on your Android phone to install. (Enable 'Install unknown apps' if prompted.)"
           fi

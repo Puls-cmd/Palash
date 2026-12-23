@@ -1,5 +1,5 @@
 /**
- * FLORA.AI 3D — 40+ World Language Engine & Clean Translation Layer
+ * Your Planty — 40+ World Language Engine & Clean Translation Layer
  * Provides UI localization, BCP-47 speech codes, and full-sentence translation
  * (chunked + cached) so the AI speaks in nearly every selected language.
  */
@@ -77,8 +77,8 @@
       careSoil: 'Soil & Substrate',
       careTemp: 'Temperature & Humidity',
       nurtureChecklist: 'How to Keep Safe & Nurture',
-      voiceReady: 'Dr. Flora AI is ready to speak and listen',
-      chatPlaceholder: 'Ask Dr. Flora anything...',
+      voiceReady: 'Your Planty AI is ready to speak and listen',
+      chatPlaceholder: 'Ask Your Planty AI anything...',
       cameraTitle: 'Live Neural Plant Camera',
       captureBtn: 'Capture & Recognize Plant',
     },
@@ -109,8 +109,8 @@
       careSoil: 'मिट्टी और मिश्रण',
       careTemp: 'तापमान और नमी',
       nurtureChecklist: 'सुरक्षित रखने और पोषण के उपाय',
-      voiceReady: 'डॉ. फ्लोरा AI बोलने और सुनने के लिए तैयार है',
-      chatPlaceholder: 'डॉ. फ्लोरा से कुछ भी पूछें...',
+      voiceReady: 'Your Planty AI बोलने और सुनने के लिए तैयार है',
+      chatPlaceholder: 'Your Planty AI से कुछ भी पूछें...',
       cameraTitle: 'लाइव न्यूरल प्लांट कैमरा',
       captureBtn: 'फोटो लें और पहचानें',
     },
@@ -141,8 +141,8 @@
       careSoil: 'Sustrato',
       careTemp: 'Temperatura y Humedad',
       nurtureChecklist: 'Cómo Protegerla y Nutrirla',
-      voiceReady: 'Dra. Flora IA lista para hablar y escuchar',
-      chatPlaceholder: 'Pregunta a Dra. Flora...',
+      voiceReady: 'Your Planty IA lista para hablar y escuchar',
+      chatPlaceholder: 'Pregunta a Your Planty IA...',
       cameraTitle: 'Cámara Neuronal en Vivo',
       captureBtn: 'Capturar y Reconocer',
     },
@@ -173,8 +173,8 @@
       careSoil: 'Substrat',
       careTemp: 'Température & Humidité',
       nurtureChecklist: 'Protéger et Nourrir',
-      voiceReady: 'Dr. Flora IA prête à parler et écouter',
-      chatPlaceholder: 'Posez une question...',
+      voiceReady: 'Your Planty IA prête à parler et écouter',
+      chatPlaceholder: 'Posez une question à Your Planty...',
       cameraTitle: 'Caméra Neurale Live',
       captureBtn: 'Capturer et Identifier',
     },

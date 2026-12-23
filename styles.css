@@ -1,5 +1,5 @@
 /* =====================================================================
-   FLORA.AI 3D — High-Temperature Solar-Botanical Theme
+   Your Planty — High-Temperature Solar-Botanical Theme
    Fonts: Sora (Display) · Inter (UI) · IBM Plex Mono (Taxonomy/Data)
    Solid Fixed Top Bar · Centered Controls · Full-Length Sidebars · Max Cards
    ===================================================================== */
@@ -904,7 +904,7 @@ button { font-family: var(--font-body); }
 
 .center-plant-stage.left-collapsed { left: 0; }
 .center-plant-stage.right-collapsed { right: 0; }
-.center-plant-stage.model-only { opacity: 0; pointer-events: none; }
+.center-plant-stage.model-only { opacity: 0; pointer-events: none; visibility: hidden; }
 
 .stage-frame {
   pointer-events: auto;
@@ -1066,17 +1066,18 @@ button { font-family: var(--font-body); }
 
 /* Responsive Mobile / Tablet */
 @media (max-width: 1080px) {
-  body { overflow-y: auto; }
-  .top-bar { height: auto; padding: 12px; }
-  .top-bar-inner { flex-wrap: wrap; justify-content: center; gap: 10px; }
+  body { overflow-y: auto; display: flex; flex-direction: column; }
+  .top-bar { position: sticky; top: 0; height: auto; padding: 10px 12px; }
+  .top-bar-inner { flex-wrap: wrap; justify-content: center; gap: 8px; }
   .global-search-wrap { order: 3; width: 100%; max-width: 100%; }
-  .sidebar { position: relative; top: auto; bottom: auto; left: auto; right: auto; width: 100%; height: auto; border: none; border-bottom: 1px solid var(--border-warm); }
-  .sidebar-left { margin-top: 118px; }
-  .sidebar-right { margin-bottom: 84px; }
-  .center-plant-stage { position: relative; top: auto; bottom: auto; left: auto; right: auto; padding: 14px 12px 6px; margin-top: 118px; }
-  .center-plant-stage + .sidebar-left { margin-top: 8px; }
+  .center-plant-stage { position: relative; top: auto; bottom: auto; left: auto; right: auto; padding: 14px 12px 6px; margin: 0; order: 1; }
+  .center-plant-stage.model-only { display: none; }
   .stage-frame { width: 100%; max-width: 460px; }
+  .sidebar { position: relative; top: auto; bottom: auto; left: auto; right: auto; width: 100%; height: auto; border: none; border-bottom: 1px solid var(--border-warm); }
+  .sidebar-left { margin-top: 0; order: 2; }
+  .sidebar-right { margin-bottom: 86px; order: 3; }
   .sidebar-left.collapsed, .sidebar-right.collapsed { display: none; transform: none; }
-  .bottom-dock { width: max-content; max-width: calc(100% - 20px); }
+  .bottom-dock { width: max-content; max-width: calc(100% - 18px); }
   .dock-btn { padding: 9px 11px; font-size: 0.78rem; }
+  .photo-return-pill { top: auto; bottom: 78px; }
 }

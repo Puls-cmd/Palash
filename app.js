@@ -1,5 +1,5 @@
 /**
- * FLORA.AI 3D — Main Application Controller
+ * Your Planty — Main Application Controller
  * Real plant photography, xAI Grok Vision API, MobileNetV2 (~1.97M params) camera,
  * High-Temperature Solar UI, and 40+ language Talking AI.
  */
@@ -54,6 +54,7 @@
   const stageCommonName = document.getElementById('stage-common-name');
   const stageSciName = document.getElementById('stage-sci-name');
   const stageModeSwitch = document.getElementById('stage-mode-switch');
+  const returnPhotoBtn = document.getElementById('return-photo-btn');
   const installModal = document.getElementById('install-modal');
   let activeDisplayMode = 'photo';
   const neuralMatchCard = document.getElementById('neural-match-card');
@@ -89,15 +90,71 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  function applyStagePhoto(url, sourceLabel) {
-    if (url) {
-      plantRealPhoto.src = url;
-      stageRealPhoto.src = url;
-      photoSourceTag.textContent = sourceLabel || 'Real Photo';
-      stageSourceBadge.textContent = sourceLabel || 'Real Photo';
+  let activePhotoToken = 0;
+
+  function applyStagePhoto(url, sourceLabel, fallbackUrl = null, candidates = null) {
+    const queue = [];
+    const seen = new Set();
+    const push = (u, src) => {
+      if (!u || seen.has(u)) return;
+      seen.add(u);
+      queue.push({ url: u, source: src || sourceLabel || 'Real Photo' });
+    };
+    if (Array.isArray(candidates) && candidates.length) {
+      candidates.forEach((c) => push(c.url, c.source));
     }
-    photoLoading.classList.add('hidden');
-    stagePhotoLoading.classList.add('hidden');
+    push(url, sourceLabel);
+    push(fallbackUrl, sourceLabel);
+
+    if (!queue.length) {
+      plantRealPhoto.removeAttribute('src');
+      stageRealPhoto.removeAttribute('src');
+      photoSourceTag.textContent = 'No Photo Found';
+      stageSourceBadge.textContent = 'No Photo Found';
+      photoLoading.classList.add('hidden');
+      stagePhotoLoading.classList.add('hidden');
+      return;
+    }
+
+    const token = ++activePhotoToken;
+    let idx = 0;
+
+    function tryIndex() {
+      if (token !== activePhotoToken) return;
+      if (idx >= queue.length) {
+        plantRealPhoto.removeAttribute('src');
+        stageRealPhoto.removeAttribute('src');
+        photoSourceTag.textContent = 'Photo Unavailable';
+        stageSourceBadge.textContent = 'Photo Unavailable';
+        photoLoading.classList.add('hidden');
+        stagePhotoLoading.classList.add('hidden');
+        return;
+      }
+      const item = queue[idx];
+      photoSourceTag.textContent = item.source;
+      stageSourceBadge.textContent = item.source;
+
+      const handleError = () => {
+        if (token !== activePhotoToken) return;
+        idx++;
+        tryIndex();
+      };
+      const handleLoad = () => {
+        if (token !== activePhotoToken) return;
+        photoLoading.classList.add('hidden');
+        stagePhotoLoading.classList.add('hidden');
+      };
+
+      stageRealPhoto.onerror = handleError;
+      stageRealPhoto.onload = handleLoad;
+      plantRealPhoto.onerror = null;
+      plantRealPhoto.onload = null;
+
+      stageRealPhoto.src = item.url;
+      plantRealPhoto.src = item.url;
+    }
+
+    tryIndex();
   }
 
   // 3. Real Plant Photo Loader (updates both right card AND center pedestal stage)
@@ -107,18 +164,38 @@
       return;
     }
 
-    if (plant.thumbnailUrl) {
-      applyStagePhoto(plant.thumbnailUrl, plant.photoSource || 'Real Photo');
+    if (plant.photoCandidates && plant.photoCandidates.length) {
+      applyStagePhoto(plant.thumbnailUrl, plant.photoSource || 'Real Photo', plant.fallbackThumbnailUrl, plant.photoCandidates);
       return;
     }
 
+    if (plant.thumbnailUrl) {
+      applyStagePhoto(plant.thumbnailUrl, plant.photoSource || 'Real Photo', plant.fallbackThumbnailUrl);
+      return;
+    }
+
+    // Clear previous plant's image immediately so stale photos never linger!
+    const requestToken = ++activePhotoToken;
+    plantRealPhoto.removeAttribute('src');
+    stageRealPhoto.removeAttribute('src');
+    photoSourceTag.textContent = 'Searching photos...';
+    stageSourceBadge.textContent = 'Searching photos...';
     photoLoading.classList.remove('hidden');
     stagePhotoLoading.classList.remove('hidden');
-    const fetched = await window.FloraEngine.fetchRealPlantImage(plant.scientificName, plant.commonName);
+
+    const fetched = await window.FloraEngine.fetchRealPlantImage(
+      plant.scientificName,
+      plant.commonName,
+      plant.rawQuery || ''
+    );
+    if (requestToken !== activePhotoToken) return;
+
     if (currentPlant.commonName === plant.commonName && fetched?.url) {
       plant.thumbnailUrl = fetched.url;
+      plant.fallbackThumbnailUrl = fetched.fallbackUrl || null;
+      plant.photoCandidates = fetched.candidates || null;
       plant.photoSource = fetched.source;
-      applyStagePhoto(fetched.url, fetched.source);
+      applyStagePhoto(fetched.url, fetched.source, fetched.fallbackUrl, fetched.candidates);
     } else if (currentPlant.commonName === plant.commonName) {
       photoLoading.classList.add('hidden');
       stagePhotoLoading.classList.add('hidden');
@@ -199,7 +276,8 @@
     if (plant.uploadedPhoto || plant.thumbnailUrl) {
       setCenterDisplayMode('photo');
     }
-    const arch = plant.archetype || 'tropical';
+    const rawArch = plant.archetype || 'flower';
+    const arch = rawArch === 'orchid' ? 'flower' : rawArch;
     document.querySelectorAll('.arch-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.arch === arch);
     });
@@ -279,10 +357,18 @@
     const fetched = await window.FloraEngine.fetchRealPlantImage(spec.scientificName, spec.commonName);
     if (fetched?.url) {
       spec.thumbnailUrl = fetched.url;
+      spec.fallbackThumbnailUrl = fetched.fallbackUrl || null;
+      spec.photoCandidates = fetched.candidates || null;
       spec.photoSource = fetched.source;
-      img.src = fetched.url;
+      const tileQueue = fetched.candidates?.length ? fetched.candidates.map((c) => c.url) : [fetched.url, fetched.fallbackUrl].filter(Boolean);
+      let tileIdx = 0;
+      img.onerror = () => {
+        tileIdx++;
+        if (tileIdx < tileQueue.length) img.src = tileQueue[tileIdx];
+      };
+      img.src = tileQueue[0];
       if (currentPlant.id === spec.id && !currentPlant.uploadedPhoto) {
-        applyStagePhoto(fetched.url, fetched.source);
+        applyStagePhoto(fetched.url, fetched.source, fetched.fallbackUrl, fetched.candidates);
       }
     }
   });
@@ -481,12 +567,13 @@
   }
   [simSun, simWater, simHumidity].forEach((s) => s.addEventListener('input', syncEnvSliders));
 
-  // Real Photo vs 3D Model Toggle
+  // Real Photo vs 3D Flower Model Toggle
   function setCenterDisplayMode(mode) {
     activeDisplayMode = mode === 'model' ? 'model' : 'photo';
     window.Flora3D.setDisplayMode(activeDisplayMode);
     centerStage.classList.toggle('model-only', activeDisplayMode === 'model');
-    stageModeSwitch.textContent = activeDisplayMode === 'photo' ? '3D Model' : 'Real Photo';
+    stageModeSwitch.textContent = activeDisplayMode === 'photo' ? '3D Flower' : 'Real Photo';
+    returnPhotoBtn?.classList.toggle('hidden', activeDisplayMode !== 'model');
     document.querySelectorAll('.mode-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.mode === activeDisplayMode);
     });
@@ -497,6 +584,7 @@
   stageModeSwitch.addEventListener('click', () => {
     setCenterDisplayMode(activeDisplayMode === 'photo' ? 'model' : 'photo');
   });
+  returnPhotoBtn?.addEventListener('click', () => setCenterDisplayMode('photo'));
 
   // Subtle Interactive 3D Parallax Tilt on Center Real Plant Photo
   centerStage.addEventListener('mousemove', (e) => {
@@ -622,16 +710,20 @@
     document.getElementById('settings-status').textContent = 'Cleared. Using local MobileNetV2 (~1.97M params) + Wikipedia/iNaturalist.';
   });
 
-  // 12. PWA Registration & Install App Button (Always Accessible)
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  // 12. PWA Registration & Install App Button (Hide inside native Android APK)
+  const isNativeApp = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const installBtn = document.getElementById('install-app-btn');
+  if (isNativeApp && installBtn) {
+    installBtn.classList.add('hidden');
+  }
+  if (!isNativeApp && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
   let deferredPrompt = null;
-  const installBtn = document.getElementById('install-app-btn');
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    installBtn.textContent = 'Install App';
+    if (installBtn) installBtn.textContent = 'Install App';
   });
   installBtn?.addEventListener('click', async () => {
     if (deferredPrompt) {

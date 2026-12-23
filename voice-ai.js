@@ -1,5 +1,5 @@
 /**
- * FLORA.AI 3D — Multilingual Talking AI Engine
+ * Your Planty — Multilingual Talking AI Engine
  * Handles 40+ world languages with sentence-chunked Web Speech Synthesis
  * (prevents browser 15-second silent cutoff) and smart voice ranking.
  */
@@ -98,7 +98,7 @@
       }
       if (index >= chunks.length) {
         orbEl()?.classList.remove('speaking');
-        if (statusEl()) statusEl().textContent = 'Dr. Flora AI is ready';
+        if (statusEl()) statusEl().textContent = 'Your Planty AI is ready';
         return;
       }
 
@@ -127,7 +127,7 @@
     speechQueueId++;
     if (synth) synth.cancel();
     orbEl()?.classList.remove('speaking');
-    if (statusEl()) statusEl().textContent = 'Dr. Flora AI is ready';
+    if (statusEl()) statusEl().textContent = 'Your Planty AI is ready';
   }
 
   function startListening(langCode, onTranscript, onError) {
@@ -166,7 +166,7 @@
       isListening = false;
       orbEl()?.classList.remove('listening');
       document.getElementById('mic-btn')?.classList.remove('recording');
-      if (statusEl()) statusEl().textContent = 'Dr. Flora AI is ready';
+      if (statusEl()) statusEl().textContent = 'Your Planty AI is ready';
     };
 
     recognition.start();

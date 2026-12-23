@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flora-ai-3d-v5';
+const CACHE_NAME = 'your-planty-v7';
 const ASSETS = [
   './',
   './index.html',

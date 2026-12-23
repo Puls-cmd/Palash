@@ -1,5 +1,5 @@
 /**
- * FLORA.AI 3D — Plant Vision, xAI Grok API, MobileNetV2 (~1.97M params) & Real Image Engine
+ * Your Planty — Plant Vision, xAI Grok API, MobileNetV2 (~1.97M params) & Real Image Engine
  *
  * Recognition Stack:
  * 1) xAI Grok Vision API (https://api.x.ai/v1/chat/completions) when user adds xai-... key
@@ -9,6 +9,54 @@
  */
 (function () {
   const SPECIMENS = [
+    {
+      id: 'rose',
+      commonName: 'Red Rose',
+      scientificName: 'Rosa chinensis',
+      family: 'Rosaceae',
+      archetype: 'flower',
+      origin: 'Temperate and subtropical regions of Central & East Asia (China)',
+      healthScore: 95,
+      conditionTitle: 'Full Bloom & Healthy',
+      conditionStatus: 'healthy',
+      conditionDetail: 'Rich velvet petal coloration, strong upright pedicel, and glossy disease-free serrated leaflets.',
+      description: 'Prized across cultures for layered fragrance and velvety petals, the China Rose blooms repeatedly from spring through autumn on thorny woody canes.',
+      safety: { safe: true, title: 'Non-Toxic to Pets & Children', detail: 'Petals are non-toxic to cats and dogs, though sharp thorns can scratch skin—handle pruned canes carefully.' },
+      water: 'Deeply every 3–5 days at the soil base; keep foliage dry to prevent black spot fungus.',
+      light: 'Full sunlight (6+ hours daily) for strong stems and abundant flowering.',
+      soil: 'Rich, slightly acidic loamy soil (pH 6.0–6.5) with compost and good drainage.',
+      temp: '15°C–28°C with good air circulation.',
+      nurtureSteps: [
+        'Water directly at the root zone in the morning rather than wetting the petals or leaves.',
+        'Deadhead spent blooms back to a five-leaflet leaf node to trigger fresh flowering.',
+        'Apply organic mulch around the base to preserve moisture and moderate root temperature.',
+        'Inspect undersides of leaves weekly for aphids and treat early with gentle neem oil spray.'
+      ]
+    },
+    {
+      id: 'lotus',
+      commonName: 'Sacred Lotus',
+      scientificName: 'Nelumbo nucifera',
+      family: 'Nelumbonaceae',
+      archetype: 'flower',
+      origin: 'Freshwater wetlands across South & Southeast Asia (India, China, Vietnam)',
+      healthScore: 93,
+      conditionTitle: 'Radiant Aquatic Bloom',
+      conditionStatus: 'healthy',
+      conditionDetail: 'Clean hydrophobic leaves repelling surface water and vibrant multi-layered pink petals.',
+      description: 'An iconic aquatic perennial famous for its self-cleaning "lotus effect" leaves and thermoregulatory blooms that warm their center to attract pollinators.',
+      safety: { safe: true, title: 'Non-Toxic & Edible Parts', detail: 'Seeds, roots (kamal kakdi), and petals are widely used safely in traditional cuisine.' },
+      water: 'Keep submerged in 10–30 cm of clean, still freshwater at all times.',
+      light: 'Full direct sunlight (6–8+ hours daily) is essential for flowering.',
+      soil: 'Heavy clay-loam aquatic soil topped with gravel to keep water clear.',
+      temp: '20°C–35°C warm tropical or summer climate.',
+      nurtureSteps: [
+        'Place the container in full sun; shaded lotus plants produce leaves but rarely flower.',
+        'Top up evaporated water weekly with chlorine-free or rested tap water.',
+        'Fertilize monthly with slow-release aquatic tablet fertilizer pressed into the clay.',
+        'Remove yellowing floating pads before they decay in the water.'
+      ]
+    },
     {
       id: 'monstera',
       commonName: 'Monstera Deliciosa',
@@ -162,20 +210,25 @@
   let neuralStatus = 'idle'; // idle | loading | ready | error
 
   function getGrokKey() {
-    return localStorage.getItem('flora_grok_api_key') || '';
+    return localStorage.getItem('planty_grok_api_key') || localStorage.getItem('flora_grok_api_key') || '';
   }
 
   function setGrokKey(key) {
-    if (key && key.trim()) localStorage.setItem('flora_grok_api_key', key.trim());
-    else localStorage.removeItem('flora_grok_api_key');
+    if (key && key.trim()) {
+      localStorage.setItem('planty_grok_api_key', key.trim());
+      localStorage.removeItem('flora_grok_api_key');
+    } else {
+      localStorage.removeItem('planty_grok_api_key');
+      localStorage.removeItem('flora_grok_api_key');
+    }
   }
 
   function getGrokModel() {
-    return localStorage.getItem('flora_grok_model') || 'grok-4.7';
+    return localStorage.getItem('planty_grok_model') || localStorage.getItem('flora_grok_model') || 'grok-4.7';
   }
 
   function setGrokModel(model) {
-    if (model && model.trim()) localStorage.setItem('flora_grok_model', model.trim());
+    if (model && model.trim()) localStorage.setItem('planty_grok_model', model.trim());
   }
 
   /**
@@ -228,48 +281,231 @@
   }
 
   /**
-   * Fetch a real, verified photograph for EVERY plant (Wikipedia -> iNaturalist -> Wikimedia Commons)
+   * Strip botanical author citations (e.g. "Nepenthes rajah Hook.f." -> "Nepenthes rajah")
+   * and clean punctuation so Wikipedia/Wikimedia/iNaturalist match accurately.
    */
-  async function fetchRealPlantImage(scientificName, commonName) {
-    const cacheKey = `${scientificName || ''}|${commonName || ''}`.toLowerCase();
+  function stripBotanicalAuthor(name) {
+    if (!name) return '';
+    const cleaned = String(name)
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const parts = cleaned.split(' ');
+    // Keep binomial (Genus species) or trinomial (Genus species var./subsp. x)
+    if (parts.length >= 2 && /^[A-Z][a-z-]+$/.test(parts[0]) && /^[a-z-]+$/.test(parts[1])) {
+      if (parts.length >= 4 && /^(var\.|subsp\.|ssp\.|f\.|×|x)$/i.test(parts[2])) {
+        return `${parts[0]} ${parts[1]} ${parts[2]} ${parts[3]}`;
+      }
+      return `${parts[0]} ${parts[1]}`;
+    }
+    return cleaned;
+  }
+
+  function isUsablePhotoUrl(url, titleHint = '') {
+    if (!url || typeof url !== 'string' || !/^https:\/\//i.test(url)) return false;
+    const lower = url.toLowerCase();
+    const titleLower = (titleHint || '').toLowerCase();
+    if (/\.(svg|tif|tiff|pdf|djvu|ogg|ogv|webm|mp4)(\?|$)/i.test(lower)) return false;
+    // Skip Wikipedia maps, icons, coats of arms, range diagrams, flags
+    const badWords = ['distribution_map', 'range_map', 'map_of', 'coat_of_arms', 'flag_of', 'commons-logo', 'question_book', 'ambox', 'icon_', 'locator_map', 'blank_map'];
+    if (badWords.some((w) => lower.includes(w) || titleLower.includes(w))) return false;
+    return true;
+  }
+
+  function addCandidate(list, seen, url, source, score = 50, titleHint = '') {
+    if (!isUsablePhotoUrl(url, titleHint)) return;
+    if (seen.has(url)) return;
+    seen.add(url);
+    list.push({ url, source, score });
+  }
+
+  /**
+   * 7-Tier Real Plant Photo Waterfall (Handles common, rare, endemic & regional names!)
+   * 1) Wikipedia REST Summary (clean binomial, common name, raw query)
+   * 2) Wikipedia Fuzzy Search + PageImages (handles synonyms & typos, e.g. Kadupul)
+   * 3) iNaturalist Plantae Taxa API (handles vernacular names in 100+ languages!)
+   * 4) iNaturalist Verified Wild Observations (photos even when taxon lacks default_photo)
+   * 5) GBIF Species Match + Real Occurrence Field/Herbarium Photos (400k+ plant species!)
+   * 6) Wikimedia Commons Bitmap Search (millions of rare botanical photos)
+   */
+  async function fetchRealPlantImage(scientificName, commonName, rawQuery = '') {
+    const cleanSci = stripBotanicalAuthor(scientificName);
+    const queries = [...new Set([
+      cleanSci,
+      (commonName || '').trim(),
+      (rawQuery || '').trim(),
+      (scientificName || '').trim()
+    ].filter((s) => s && s.length >= 2 && !/add xai grok|grok api error|local scan|specimen/i.test(s)))];
+
+    if (!queries.length) return null;
+    const cacheKey = queries.join('|').toLowerCase();
     if (imageCache.has(cacheKey)) return imageCache.get(cacheKey);
 
-    const candidates = [scientificName, commonName].filter(Boolean);
+    const candidates = [];
+    const seen = new Set();
 
-    // 1. Wikipedia REST Summary (fast, crisp high-res photos)
-    for (const q of candidates) {
+    const safeFetchJson = async (url, timeoutMs = 6500) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
-        if (res.ok) {
-          const data = await res.json();
-          const url = data?.originalimage?.source || data?.thumbnail?.source;
-          if (url) {
-            const result = { url, source: 'Wikipedia Photo' };
-            imageCache.set(cacheKey, result);
-            return result;
-          }
-        }
-      } catch { /* continue */ }
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const primaryQuery = queries[0];
+    const fallbackQuery = queries[1] || primaryQuery;
+
+    // Tier 1: Wikipedia REST Summary (fastest crisp photos)
+    await Promise.all(queries.slice(0, 2).map(async (q) => {
+      const data = await safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
+      if (!data || data.type === 'disambiguation') return;
+      const thumb = data?.thumbnail?.source;
+      const orig = data?.originalimage?.source;
+      const title = data?.title || q;
+      // Prefer sized thumbnail (loads reliably & fast, avoids giant 15MB TIFF/PNG 429s) then original
+      if (thumb) {
+        const hiThumb = thumb.replace(/\/\d+px-/, '/960px-');
+        addCandidate(candidates, seen, hiThumb, 'Wikipedia Photo', 98, title);
+        addCandidate(candidates, seen, thumb, 'Wikipedia Photo', 95, title);
+      }
+      if (orig) addCandidate(candidates, seen, orig, 'Wikipedia Photo', 92, title);
+    }));
+
+    // Tier 2: Wikipedia Fuzzy Search + PageImages (catches typos, synonyms & rare common names)
+    const wikiSearchTasks = [
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(primaryQuery)}&gsrlimit=4&prop=pageimages&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(fallbackQuery + ' plant')}&gsrlimit=4&prop=pageimages&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`)
+    ];
+
+    // Tier 3: iNaturalist Plantae Taxa (handles vernacular names in 100+ languages!)
+    const inatTask = safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(primaryQuery)}&iconic_taxa=Plantae&per_page=3&is_active=true`);
+
+    // Tier 5a: GBIF Species Match (Kingdom Plantae)
+    const gbifTask = safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(primaryQuery)}&kingdom=Plantae`);
+
+    // Tier 6: Wikimedia Commons direct bitmap image search (rare plants often have Commons photos!)
+    const commonsTask = safeFetchJson(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(primaryQuery + ' filetype:bitmap')}&gsrlimit=8&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`);
+
+    const [wikiS1, wikiS2, inatData, gbifData, commonsData] = await Promise.all([
+      ...wikiSearchTasks, inatTask, gbifTask, commonsTask
+    ]);
+
+    // Parse Wikipedia Fuzzy Search results
+    [wikiS1, wikiS2].forEach((ws) => {
+      const pages = Object.values(ws?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+      pages.forEach((p) => {
+        if (p?.thumbnail?.source) addCandidate(candidates, seen, p.thumbnail.source, 'Wikipedia Photo', 90, p.title);
+        if (p?.original?.source) addCandidate(candidates, seen, p.original.source, 'Wikipedia Photo', 84, p.title);
+      });
+    });
+
+    // Parse iNaturalist Taxa results + Tier 4 fallback (wild observations if default_photo missing)
+    const inatTaxa = inatData?.results || [];
+    const taxaWithoutPhoto = [];
+    inatTaxa.forEach((t) => {
+      const ph = t?.default_photo;
+      if (ph?.medium_url || ph?.large_url || ph?.square_url) {
+        addCandidate(candidates, seen, ph.large_url || ph.medium_url, 'iNaturalist Photo', 93, t.name);
+        addCandidate(candidates, seen, ph.medium_url, 'iNaturalist Photo', 88, t.name);
+      } else if (t?.id) {
+        taxaWithoutPhoto.push(t.id);
+      }
+      // Also push any taxon_photos attached to the species page
+      (t?.taxon_photos || []).slice(0, 2).forEach((tp) => {
+        addCandidate(candidates, seen, tp?.photo?.large_url || tp?.photo?.medium_url, 'iNaturalist Photo', 86, t.name);
+      });
+    });
+
+    // Tier 4 & 5b: Only hit secondary endpoints if we have < 2 candidates or zero photos yet
+    const secondaryTasks = [];
+    const obsTaxonId = taxaWithoutPhoto[0] || (candidates.length === 0 ? inatTaxa[0]?.id : null);
+    if (obsTaxonId) {
+      secondaryTasks.push(
+        safeFetchJson(`https://api.inaturalist.org/v1/observations?taxon_id=${obsTaxonId}&photos=true&per_page=4&order_by=votes`)
+          .then((obsData) => {
+            (obsData?.results || []).forEach((obs) => {
+              const p = obs?.photos?.[0];
+              if (p?.url) {
+                const hiUrl = p.url.replace('/square.', '/large.');
+                const medUrl = p.url.replace('/square.', '/medium.');
+                addCandidate(candidates, seen, hiUrl, 'iNaturalist Field Photo', 87);
+                addCandidate(candidates, seen, medUrl, 'iNaturalist Field Photo', 82);
+              }
+            });
+          })
+      );
     }
 
-    // 2. iNaturalist Taxa API (millions of real botanical photos, no API key needed)
-    for (const q of candidates) {
-      try {
-        const res = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&per_page=1&is_active=true`);
-        if (res.ok) {
-          const data = await res.json();
-          const taxon = data?.results?.[0];
-          const url = taxon?.default_photo?.large_url || taxon?.default_photo?.medium_url || taxon?.default_photo?.square_url;
-          if (url) {
-            const result = { url, source: 'iNaturalist Photo' };
-            imageCache.set(cacheKey, result);
-            return result;
-          }
-        }
-      } catch { /* continue */ }
+    const gbifKey = gbifData?.usageKey || gbifData?.speciesKey;
+    if (gbifKey && (candidates.length < 2)) {
+      secondaryTasks.push(
+        safeFetchJson(`https://api.gbif.org/v1/occurrence/search?taxonKey=${gbifKey}&mediaType=StillImage&limit=8`)
+          .then((occData) => {
+            (occData?.results || []).forEach((occ) => {
+              (occ?.media || []).forEach((m) => {
+                if (m?.identifier && (!m.format || /image\/(jpeg|jpg|png|webp)/i.test(m.format))) {
+                  addCandidate(candidates, seen, m.identifier, 'GBIF Botanical Photo', 72);
+                }
+              });
+            });
+          })
+      );
     }
 
-    return null;
+    // Parse Wikimedia Commons bitmap search
+    const commonsPages = Object.values(commonsData?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+    commonsPages.forEach((p) => {
+      const info = p?.imageinfo?.[0];
+      if (!info) return;
+      if (info.mime && !/image\/(jpeg|jpg|png|webp)/i.test(info.mime)) return;
+      const tLow = (p.title || '').toLowerCase();
+      const isHerbarium = tLow.includes('herbarium') || tLow.includes('specimen') || tLow.includes('illustration') || tLow.includes('drawing');
+      const score = isHerbarium ? 60 : 80;
+      if (info.thumburl) addCandidate(candidates, seen, info.thumburl, 'Wikimedia Commons', score, p.title);
+      else if (info.url) addCandidate(candidates, seen, info.url, 'Wikimedia Commons', score - 5, p.title);
+    });
+
+    if (secondaryTasks.length) {
+      await Promise.all(secondaryTasks);
+    }
+
+    // Last-ditch: if STILL zero photos (e.g. misspelled rare regional name), query iNaturalist without Plantae restriction or Commons with fallback query
+    if (candidates.length === 0 && fallbackQuery !== primaryQuery) {
+      const [c2, i2] = await Promise.all([
+        safeFetchJson(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(fallbackQuery + ' filetype:bitmap')}&gsrlimit=6&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`),
+        safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(fallbackQuery)}&iconic_taxa=Plantae&per_page=3&is_active=true`)
+      ]);
+      Object.values(c2?.query?.pages || {}).forEach((p) => {
+        const info = p?.imageinfo?.[0];
+        if (info?.thumburl && (!info.mime || /image\/(jpeg|jpg|png|webp)/i.test(info.mime))) {
+          addCandidate(candidates, seen, info.thumburl, 'Wikimedia Commons', 65, p.title);
+        }
+      });
+      (i2?.results || []).forEach((t) => {
+        const ph = t?.default_photo;
+        if (ph?.large_url || ph?.medium_url) {
+          addCandidate(candidates, seen, ph.large_url || ph.medium_url, 'iNaturalist Photo', 75, t.name);
+        }
+      });
+    }
+
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => b.score - a.score);
+    const result = {
+      url: candidates[0].url,
+      fallbackUrl: candidates[1]?.url || null,
+      source: candidates[0].source,
+      candidates: candidates.slice(0, 8),
+    };
+    imageCache.set(cacheKey, result);
+    return result;
   }
 
   /**
@@ -350,35 +586,39 @@
 
     let lastError = 'Grok API request failed';
     for (const model of models) {
-      try {
-        const body = {
-          model,
-          temperature: 0.3,
-          messages: [
-            { role: 'system', content: 'You are Dr. Flora, an expert global botanist and plant pathologist.' },
-            { role: 'user', content: userContent }
-          ]
-        };
-        if (expectJson) body.response_format = { type: 'json_object' };
+      for (const useFormat of (expectJson ? [true, false] : [false])) {
+        try {
+          const body = {
+            model,
+            temperature: 0.3,
+            messages: [
+              { role: 'system', content: 'You are Your Planty AI, an expert global botanist and plant pathologist.' },
+              { role: 'user', content: userContent }
+            ]
+          };
+          if (useFormat) body.response_format = { type: 'json_object' };
 
-        const res = await fetch('https://api.x.ai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${key}`
-          },
-          body: JSON.stringify(body)
-        });
+          const res = await fetch('https://api.x.ai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${key}`
+            },
+            body: JSON.stringify(body)
+          });
 
-        const json = await res.json();
-        if (!res.ok) {
-          lastError = json?.error?.message || json?.error || `HTTP ${res.status}`;
-          continue;
+          const json = await res.json();
+          if (!res.ok) {
+            lastError = json?.error?.message || json?.error || `HTTP ${res.status}`;
+            if (useFormat && res.status === 400) continue; // retry without response_format
+            break;
+          }
+          const text = json?.choices?.[0]?.message?.content;
+          if (text) return { text, error: null, model };
+        } catch (err) {
+          lastError = err.message || 'Network or CORS error calling api.x.ai';
+          break;
         }
-        const text = json?.choices?.[0]?.message?.content;
-        if (text) return { text, error: null, model };
-      } catch (err) {
-        lastError = err.message || 'Network or CORS error calling api.x.ai';
       }
     }
     return { text: null, error: lastError };
@@ -397,7 +637,7 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with these exac
   "commonName": "exact common plant name",
   "scientificName": "Latin binomial name",
   "family": "botanical family",
-  "archetype": "tropical" | "succulent" | "fern" | "orchid" | "bonsai",
+  "archetype": "flower" | "tropical" | "succulent" | "fern" | "bonsai",
   "origin": "native region and climate habitat",
   "healthScore": number (0-100),
   "conditionTitle": "short 2-4 word health status",
@@ -484,7 +724,7 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with these exac
 
     const isFlowering = metrics.flowerRatio > 0.08;
     const isLowGreen = metrics.greenRatio < 0.35 && !isFlowering;
-    const visualArchetype = isFlowering ? 'orchid' : isLowGreen ? 'succulent' : 'tropical';
+    const visualArchetype = isFlowering ? 'flower' : isLowGreen ? 'succulent' : 'tropical';
     const visualLabel = topPred
       ? `${topPred.label} (Local Scan)`
       : isFlowering
@@ -543,7 +783,7 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
   "commonName": "string",
   "scientificName": "Latin binomial name",
   "family": "botanical family",
-  "archetype": "tropical" | "succulent" | "fern" | "orchid" | "bonsai",
+  "archetype": "flower" | "tropical" | "succulent" | "fern" | "bonsai",
   "origin": "native origin and climate",
   "healthScore": 92,
   "conditionTitle": "Healthy Reference",
@@ -560,7 +800,9 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
       const { text: raw } = await callGrok(prompt, null, true);
       if (raw) {
         try {
-          return JSON.parse(raw.replace(/```json|```/g, '').trim());
+          const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+          parsed.rawQuery = q;
+          return parsed;
         } catch { /* fall through to public APIs */ }
       }
     }
@@ -575,12 +817,28 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
     let inatTaxon = null;
 
     try {
-      const [wikiRes, gbifRes, inatRes] = await Promise.all([
+      const [wikiRes, wikiSearchRes, gbifRes, inatRes] = await Promise.all([
         fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`),
-        fetch(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(q)}`),
-        fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&per_page=1&is_active=true`)
+        fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' plant')}&gsrlimit=2&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
+        fetch(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(q)}&kingdom=Plantae`),
+        fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&iconic_taxa=Plantae&per_page=2&is_active=true`)
       ]);
-      if (wikiRes.ok) wikiData = await wikiRes.json();
+      if (wikiRes.ok) {
+        const wd = await wikiRes.json();
+        if (wd && wd.type !== 'disambiguation') wikiData = wd;
+      }
+      if (!wikiData && wikiSearchRes.ok) {
+        const ws = await wikiSearchRes.json();
+        const bestPage = Object.values(ws?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99))[0];
+        if (bestPage) {
+          wikiData = {
+            title: bestPage.title,
+            extract: bestPage.extract,
+            thumbnail: bestPage.thumbnail,
+            originalimage: bestPage.original,
+          };
+        }
+      }
       if (gbifRes.ok) gbifData = await gbifRes.json();
       if (inatRes.ok) {
         const j = await inatRes.json();
@@ -588,21 +846,28 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
       }
     } catch { /* network offline */ }
 
-    const sciName = gbifData?.scientificName || inatTaxon?.name || wikiData?.title || q;
+    const rawSci = gbifData?.canonicalName || inatTaxon?.name || stripBotanicalAuthor(gbifData?.scientificName) || wikiData?.title || q;
+    const sciName = stripBotanicalAuthor(rawSci) || rawSci;
     const family = gbifData?.family || inatTaxon?.iconic_taxon_name || 'Plantae';
-    const desc = wikiData?.extract || `${q} is a plant species cataloged in global botanical registries.`;
+    const desc = wikiData?.extract || `${q} (${sciName}) is a plant species cataloged in global botanical registries.`;
     const lowerDesc = desc.toLowerCase();
 
     let archetype = 'tropical';
     if (lowerDesc.includes('cactus') || lowerDesc.includes('succulent') || lowerDesc.includes('arid') || lowerDesc.includes('desert')) archetype = 'succulent';
     else if (lowerDesc.includes('fern') || lowerDesc.includes('frond')) archetype = 'fern';
-    else if (lowerDesc.includes('orchid') || lowerDesc.includes('flower') || lowerDesc.includes('lotus') || lowerDesc.includes('rose') || lowerDesc.includes('blossom')) archetype = 'orchid';
+    else if (lowerDesc.includes('orchid') || lowerDesc.includes('flower') || lowerDesc.includes('lotus') || lowerDesc.includes('rose') || lowerDesc.includes('tulip') || lowerDesc.includes('lily') || lowerDesc.includes('hibiscus') || lowerDesc.includes('blossom') || lowerDesc.includes('sunflower') || lowerDesc.includes('marigold')) archetype = 'flower';
     else if (lowerDesc.includes('tree') || lowerDesc.includes('maple') || lowerDesc.includes('bonsai') || lowerDesc.includes('woody')) archetype = 'bonsai';
 
-    const realPhotoUrl = wikiData?.thumbnail?.source || wikiData?.originalimage?.source || inatTaxon?.default_photo?.medium_url || null;
+    const commonResolved = wikiData?.title || inatTaxon?.preferred_common_name || q;
+    // Always run our full 7-tier real image waterfall so rare/uncommon plants ALWAYS find real photos!
+    const photoPack = await fetchRealPlantImage(sciName, commonResolved, q);
+    const directThumb = wikiData?.thumbnail?.source || inatTaxon?.default_photo?.large_url || inatTaxon?.default_photo?.medium_url || null;
+    const photoCandidates = photoPack?.candidates || (directThumb ? [{ url: directThumb, source: 'Wikipedia Photo' }] : []);
+    const realPhotoUrl = photoCandidates[0]?.url || directThumb || null;
+    const fallbackPhotoUrl = photoCandidates[1]?.url || null;
 
     return {
-      commonName: wikiData?.title || inatTaxon?.preferred_common_name || q,
+      commonName: commonResolved,
       scientificName: sciName,
       family,
       archetype,
@@ -631,13 +896,16 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
         'Use pots with active drainage holes to prevent root oxygen loss.',
         'Fertilize lightly during active spring and summer growth.'
       ],
+      rawQuery: q,
       thumbnailUrl: realPhotoUrl,
-      photoSource: realPhotoUrl ? (wikiData?.thumbnail?.source ? 'Wikipedia Photo' : 'iNaturalist Photo') : null,
+      fallbackThumbnailUrl: fallbackPhotoUrl,
+      photoCandidates,
+      photoSource: photoCandidates[0]?.source || (realPhotoUrl ? 'Wikipedia Photo' : null),
     };
   }
 
   /**
-   * Conversational Botanist ("Dr. Flora" via xAI Grok API)
+   * Conversational Botanist ("Your Planty AI" via xAI Grok API)
    */
   async function askBotanist(question, currentPlant, langName = 'English') {
     if (getGrokKey()) {

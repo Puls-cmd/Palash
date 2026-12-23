@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#1c110d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="FLORA.AI 3D" />
+  <meta name="apple-mobile-web-app-title" content="Your Planty" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <title>FLORA.AI 3D — Botanical Vision &amp; Plant Intelligence</title>
+  <title>Your Planty — 3D Plant Vision &amp; Botanical Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -27,27 +27,32 @@
   <div id="canvas-container">
     <canvas id="three-canvas"></canvas>
     <div class="vignette-overlay"></div>
+  </div>
 
-    <!-- Center Real Plant Photo Stage (Anchored over 3D Pedestal) -->
-    <div id="center-plant-stage" class="center-plant-stage">
-      <div id="stage-frame" class="stage-frame">
-        <div class="stage-photo-wrap">
-          <img id="stage-real-photo" alt="Real plant specimen" />
-          <div id="stage-photo-loading" class="photo-loading hidden">Loading real plant image...</div>
-          <div id="stage-scan-laser" class="scan-laser hidden"></div>
-          <span class="stage-source-badge" id="stage-source-badge">Real Photo</span>
-          <span class="stage-health-badge" id="stage-health-badge">94% Health</span>
-        </div>
-        <div class="stage-caption">
-          <div class="stage-caption-text">
-            <strong id="stage-common-name">Monstera Deliciosa</strong>
-            <span id="stage-sci-name">Monstera deliciosa</span>
-          </div>
-          <button id="stage-mode-switch" class="stage-switch-btn" title="Switch between Real Photo and 3D Model">3D Model</button>
-        </div>
+  <!-- Floating Return-to-Photo Pill (Shown when viewing 3D Flower Model) -->
+  <button id="return-photo-btn" class="photo-return-pill btn-solid-amber hidden" title="Back to Real Photo">
+    Show Real Photo
+  </button>
+
+  <!-- Center Real Plant Photo Stage (Anchored above 3D Pedestal; direct body child for crisp mobile flow) -->
+  <div id="center-plant-stage" class="center-plant-stage">
+    <div id="stage-frame" class="stage-frame">
+      <div class="stage-photo-wrap">
+        <img id="stage-real-photo" alt="Real plant specimen" />
+        <div id="stage-photo-loading" class="photo-loading hidden">Loading real plant image...</div>
+        <div id="stage-scan-laser" class="scan-laser hidden"></div>
+        <span class="stage-source-badge" id="stage-source-badge">Real Photo</span>
+        <span class="stage-health-badge" id="stage-health-badge">95% Health</span>
       </div>
-      <div class="stage-pedestal-glow"></div>
+      <div class="stage-caption">
+        <div class="stage-caption-text">
+          <strong id="stage-common-name">Red Rose</strong>
+          <span id="stage-sci-name">Rosa chinensis</span>
+        </div>
+        <button id="stage-mode-switch" class="stage-switch-btn" title="Switch between Real Photo and 3D Flower">3D Flower</button>
+      </div>
     </div>
+    <div class="stage-pedestal-glow"></div>
   </div>
 
   <!-- Solid Fixed Top Navigation Bar (All Controls Centered in Middle) -->
@@ -60,7 +65,7 @@
             <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
           </svg>
         </span>
-        <span class="brand-title">FLORA<span class="accent">.AI</span> <span class="badge-3d">3D</span></span>
+        <span class="brand-title">Your <span class="accent">Planty</span> <span class="badge-3d">3D</span></span>
       </div>
 
       <div class="global-search-wrap">
@@ -186,10 +191,10 @@
       <div class="archetype-row">
         <span class="section-label-inline" data-i18n="model3d">3D Plant Form</span>
         <div class="archetype-pills" id="archetype-pills">
-          <button class="arch-btn active" data-arch="tropical">Monstera</button>
+          <button class="arch-btn active" data-arch="flower">Flower</button>
+          <button class="arch-btn" data-arch="tropical">Monstera</button>
           <button class="arch-btn" data-arch="succulent">Aloe</button>
           <button class="arch-btn" data-arch="fern">Fern</button>
-          <button class="arch-btn" data-arch="orchid">Orchid</button>
           <button class="arch-btn" data-arch="bonsai">Bonsai</button>
         </div>
       </div>
@@ -249,14 +254,14 @@
               <circle id="health-ring-progress" class="ring-progress" cx="50" cy="50" r="42" />
             </svg>
             <div class="health-score-text">
-              <span id="health-score">94</span><small>%</small>
-            </div>
+            <span id="health-score">95</span><small>%</small>
           </div>
-          <div class="plant-identity">
-            <h2 id="plant-common-name">Monstera Deliciosa</h2>
-            <p class="sci-name" id="plant-sci-name">Monstera deliciosa • Araceae</p>
-            <p class="telemetry-line" id="telemetry-text">Health Score 94% • Verified Record</p>
-          </div>
+        </div>
+        <div class="plant-identity">
+          <h2 id="plant-common-name">Red Rose</h2>
+          <p class="sci-name" id="plant-sci-name">Rosa chinensis • Rosaceae</p>
+          <p class="telemetry-line" id="telemetry-text">Health Score 95% • Verified Record</p>
+        </div>
         </div>
       </div>
 
@@ -335,7 +340,7 @@
           </svg>
         </div>
         <div class="voice-status" id="voice-status-text" data-i18n="voiceReady">
-          Dr. Flora AI is ready to speak and listen
+          Your Planty AI is ready to speak and listen
         </div>
         <button id="stop-voice-btn" class="btn-mini">Stop Audio</button>
       </div>
@@ -343,7 +348,7 @@
       <div id="chat-messages" class="chat-messages">
         <div class="chat-msg ai">
           <div class="msg-bubble">
-            Hello. I am Dr. Flora, powered by xAI Grok and multilingual voice synthesis. Ask anything about this plant or any species on Earth by typing or tapping the microphone.
+            Hello. I am Your Planty AI, powered by xAI Grok and multilingual voice synthesis. Ask anything about this plant or any species on Earth by typing or tapping the microphone.
           </div>
         </div>
       </div>
@@ -357,7 +362,7 @@
         <input
           type="text"
           id="chat-input"
-          placeholder="Ask Dr. Flora anything..."
+          placeholder="Ask Your Planty AI anything..."
           data-i18n-placeholder="chatPlaceholder"
         />
         <button id="send-chat-btn" class="btn-solid-amber">Send</button>
@@ -431,16 +436,20 @@
   <div id="install-modal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Install FLORA.AI 3D App</h3>
+        <h3>Install Your Planty App</h3>
         <button id="close-install-btn" class="btn-mini danger">Close</button>
       </div>
       <div class="settings-body">
         <p class="settings-desc">
-          Install FLORA.AI 3D as a standalone app with its own home-screen icon, fullscreen view, and offline caching:
+          Install <strong>Your Planty</strong> as an Android APK or standalone home-screen app with fullscreen view and offline caching:
         </p>
         <div class="install-steps">
           <div class="install-step-item">
-            <strong>Android (Chrome / Edge)</strong>
+            <strong>Direct Android APK Download</strong>
+            <p>Download <strong>Your-Planty.apk</strong> directly from <a href="https://github.com/Puls-cmd/Palash/releases/tag/v1.0-apk" target="_blank" rel="noopener">GitHub Releases</a> and tap to install on your phone.</p>
+          </div>
+          <div class="install-step-item">
+            <strong>Android (Chrome / Edge PWA)</strong>
             <p>Tap the browser menu (three dots) and select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
           </div>
           <div class="install-step-item">
@@ -450,10 +459,6 @@
           <div class="install-step-item">
             <strong>Windows / Mac (Chrome / Edge)</strong>
             <p>Click the <strong>Install</strong> icon on the right side of the browser address bar.</p>
-          </div>
-          <div class="install-step-item">
-            <strong>Android APK File</strong>
-            <p>Paste your live GitHub Pages or Netlify URL into <a href="https://www.pwabuilder.com/" target="_blank" rel="noopener">pwabuilder.com</a> and export an Android APK package.</p>
           </div>
         </div>
       </div>

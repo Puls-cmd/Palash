@@ -1,11 +1,11 @@
-# Zero-dependency PowerShell HTTP server for FLORA.AI 3D
+# Zero-dependency PowerShell HTTP server for Your Planty
 $port = 8080
 $root = $PSScriptRoot
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$port/")
 $listener.Start()
 
-Write-Host "FLORA.AI 3D is running at http://localhost:$port/" -ForegroundColor Green
+Write-Host "Your Planty is running at http://localhost:$port/" -ForegroundColor Green
 Write-Host "Press Ctrl+C to stop." -ForegroundColor Cyan
 
 Start-Process "http://localhost:$port/"

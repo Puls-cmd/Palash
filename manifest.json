@@ -1,7 +1,7 @@
 {
-  "name": "FLORA.AI 3D — Plant Doctor",
-  "short_name": "FLORA.AI 3D",
-  "description": "3D Botanical Vision, Plant Health Diagnosis, Origin Encyclopedia & Multilingual Talking AI",
+  "name": "Your Planty — 3D Plant Doctor",
+  "short_name": "Your Planty",
+  "description": "3D Botanical Vision, Real Plant Photography, Health Diagnosis, Care Guide & Multilingual Talking AI",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
