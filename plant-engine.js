@@ -242,7 +242,7 @@
         const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
         if (res.ok) {
           const data = await res.json();
-          const url = data?.thumbnail?.source || data?.originalimage?.source;
+          const url = data?.originalimage?.source || data?.thumbnail?.source;
           if (url) {
             const result = { url, source: 'Wikipedia Photo' };
             imageCache.set(cacheKey, result);
@@ -259,7 +259,7 @@
         if (res.ok) {
           const data = await res.json();
           const taxon = data?.results?.[0];
-          const url = taxon?.default_photo?.medium_url || taxon?.default_photo?.square_url;
+          const url = taxon?.default_photo?.large_url || taxon?.default_photo?.medium_url || taxon?.default_photo?.square_url;
           if (url) {
             const result = { url, source: 'iNaturalist Photo' };
             imageCache.set(cacheKey, result);
