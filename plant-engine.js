@@ -323,6 +323,29 @@
     }
   }
 
+  function getGeminiModel() {
+    return localStorage.getItem('planty_gemini_model') || 'gemini-2.5-flash';
+  }
+
+  function setGeminiModel(model) {
+    if (model && model.trim()) localStorage.setItem('planty_gemini_model', model.trim());
+  }
+
+  function isBotanicalText(text) {
+    if (!text || typeof text !== 'string') return false;
+    return /\b(plant|plants|flower|flowers|flowering|species|genus|family|herb|shrub|tree|perennial|annual|biennial|vine|orchid|cactus|succulent|fern|blossom|petal|cultivar|flora|native to|botan|angiosperm|shrub|deciduous|evergreen|aquatic)\b/i.test(text);
+  }
+
+  function isGoodGbifMatch(gbif) {
+    if (!gbif || typeof gbif !== 'object') return false;
+    if (gbif.matchType === 'NONE') return false;
+    const rank = String(gbif.rank || '').toUpperCase();
+    const canon = String(gbif.canonicalName || '');
+    if (!canon || rank === 'KINGDOM' || canon.toLowerCase() === 'plantae') return false;
+    if (typeof gbif.confidence === 'number' && gbif.confidence < 70) return false;
+    return true;
+  }
+
   function getGrokModel() {
     return localStorage.getItem('planty_grok_model') || localStorage.getItem('flora_grok_model') || 'grok-4.7';
   }
@@ -808,7 +831,7 @@
         const mimeType = meta?.match(/:(.*?);/)?.[1] || 'image/jpeg';
         parts.push({ inline_data: { mime_type: mimeType, data: base64 } });
       }
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      const models = [...new Set([getGeminiModel(), 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'])];
       let lastErr = 'Gemini API request failed';
       for (const model of models) {
         for (const useSearch of [true, false]) {
@@ -825,7 +848,8 @@
               break;
             }
             const cand = json?.candidates?.[0];
-            const text = (cand?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+            // Filter out Gemini 2.5 thinking parts (p.thought === true) so JSON parsing stays clean!
+            const text = (cand?.content?.parts || []).filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
             const groundingLinks = (cand?.groundingMetadata?.groundingChunks || [])
               .slice(0, 4)
               .map((c) => c?.web)
@@ -1136,31 +1160,41 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
 
     const [wdRaw, wsRaw, wikidataRaw, gbifRaw, inatRaw] = await Promise.all([
       safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(resolvedQ)}`),
-      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' flower plant')}&gsrlimit=4&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
-      safeFetchJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=en&limit=2&format=json&origin=*`),
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' flower plant species')}&gsrlimit=6&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
+      safeFetchJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=en&limit=4&format=json&origin=*`),
       safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(resolvedQ)}&kingdom=Plantae`),
-      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(resolvedQ)}&iconic_taxa=Plantae&per_page=3&is_active=true`)
+      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(resolvedQ)}&iconic_taxa=Plantae&per_page=4&is_active=true`)
     ]);
-    if (wdRaw && wdRaw.type !== 'disambiguation') wikiData = wdRaw;
+    // Reject non-plant Wikipedia pages (movies, cars, singers named Rose/Lotus/Lily/Iris!)
+    if (wdRaw && wdRaw.type !== 'disambiguation' && isBotanicalText(wdRaw.extract || wdRaw.description || '')) {
+      wikiData = wdRaw;
+    }
     if (!wikiData && wsRaw) {
-      const bestPage = Object.values(wsRaw?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99))[0];
-      if (bestPage) {
+      const pages = Object.values(wsRaw?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+      const bestBotanical = pages.find((p) => isBotanicalText(p.extract || p.title || '')) || pages[0];
+      if (bestBotanical && isBotanicalText(bestBotanical.extract || '')) {
         wikiData = {
-          title: bestPage.title,
-          extract: bestPage.extract,
-          thumbnail: bestPage.thumbnail,
-          originalimage: bestPage.original,
+          title: bestBotanical.title,
+          extract: bestBotanical.extract,
+          thumbnail: bestBotanical.thumbnail,
+          originalimage: bestBotanical.original,
         };
       }
     }
-    if (gbifRaw) gbifData = gbifRaw;
+    if (isGoodGbifMatch(gbifRaw)) gbifData = gbifRaw;
     if (inatRaw) inatTaxon = inatRaw?.results?.[0] || null;
 
-    const rawSci = gbifData?.canonicalName || inatTaxon?.name || stripBotanicalAuthor(gbifData?.scientificName) || wikiData?.title || resolvedQ;
+    // Prioritize verified iNaturalist / GBIF binomial over arbitrary Wikipedia titles!
+    const rawSci =
+      (gbifData && gbifData.canonicalName) ||
+      (inatTaxon && inatTaxon.name) ||
+      (wikiData && wikiData.title) ||
+      resolvedQ;
     const sciName = stripBotanicalAuthor(rawSci) || rawSci;
-    const family = gbifData?.family || inatTaxon?.iconic_taxon_name || 'Plantae';
-    const wdDesc = wikidataRaw?.search?.[0]?.description || '';
-    const desc = wikiData?.extract || wdDesc || `${q} (${sciName}) is a plant species cataloged in global botanical registries.`;
+    const family = (gbifData && gbifData.family) || (inatTaxon && inatTaxon.iconic_taxon_name) || 'Plantae';
+    const botanicalWd = (wikidataRaw?.search || []).find((e) => isBotanicalText(e?.description || ''));
+    const wdDesc = botanicalWd?.description || '';
+    const desc = wikiData?.extract || wdDesc || `${inatTaxon?.preferred_common_name || q} (${sciName}) is a plant species cataloged in global botanical registries.`;
     const lowerDesc = desc.toLowerCase();
 
     let archetype = 'tropical';
@@ -1428,6 +1462,8 @@ Answer concisely (2–4 clear sentences suitable for spoken audio, plain text wi
     setGrokKey,
     getGrokModel,
     setGrokModel,
+    getGeminiModel,
+    setGeminiModel,
     getApiProxyUrl,
     setApiProxyUrl,
     detectProvider,

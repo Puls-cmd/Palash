@@ -162,7 +162,7 @@
 
   const settingsModal = document.getElementById('settings-modal');
   const apiKeyInput = document.getElementById('api-key-input');
-  const grokModelInput = document.getElementById('grok-model-input');
+  const geminiModelInput = document.getElementById('gemini-model-input');
   const apiProxyInput = document.getElementById('api-proxy-input');
   const engineModePill = document.getElementById('engine-mode-pill');
   const installModal = document.getElementById('install-modal');
@@ -299,11 +299,11 @@
     if (plant.needsKeyHint) {
       apiAlertCard.classList.remove('hidden');
       if (plant.apiErrorMessage) {
-        apiAlertTitle.textContent = 'Vision AI Error — Check Your API Key';
+        apiAlertTitle.textContent = 'Gemini Vision Error — Check Your API Key';
         apiAlertDetail.textContent = plant.apiErrorMessage;
       } else {
-        apiAlertTitle.textContent = 'Add a Free Key for Exact Photo Naming';
-        apiAlertDetail.textContent = 'Open Settings and paste a free OpenRouter (sk-or-...) or Google Gemini (AIza...) key, then tap Re-scan.';
+        apiAlertTitle.textContent = 'Add a Free Gemini Key for Exact Photo Naming';
+        apiAlertDetail.textContent = 'Open Settings and paste your free Google Gemini (AIza...) key from aistudio.google.com/apikey, then tap Re-scan.';
       }
     } else {
       apiAlertCard.classList.add('hidden');
@@ -692,18 +692,18 @@
     voiceIconOff.classList.toggle('hidden', next);
   });
 
-  // 11. Settings Modal (OpenRouter Free / Gemini Free / xAI Grok)
+  // 11. Settings Modal (Google Gemini Primary Vision + Google Search Grounding)
   function updateEnginePill() {
     const prov = window.FloraEngine.detectProvider();
-    if (prov === 'gemini') engineModePill.textContent = 'Gemini Free Active';
-    else if (prov === 'openrouter') engineModePill.textContent = 'OpenRouter Free';
+    if (prov === 'gemini') engineModePill.textContent = 'Gemini Vision Active';
+    else if (prov === 'openrouter') engineModePill.textContent = 'OpenRouter Active';
     else if (prov === 'grok') engineModePill.textContent = 'Grok Active';
-    else engineModePill.textContent = 'Setup Free Key';
+    else engineModePill.textContent = 'Add Gemini Key';
   }
 
   function openSettings() {
     apiKeyInput.value = window.FloraEngine.getGrokKey();
-    grokModelInput.value = window.FloraEngine.getGrokModel();
+    geminiModelInput.value = window.FloraEngine.getGeminiModel();
     apiProxyInput.value = window.FloraEngine.getApiProxyUrl();
     document.getElementById('settings-status').textContent = '';
     settingsModal.classList.remove('hidden');
@@ -715,22 +715,22 @@
 
   document.getElementById('save-settings-btn').addEventListener('click', () => {
     window.FloraEngine.setGrokKey(apiKeyInput.value);
-    window.FloraEngine.setGrokModel(grokModelInput.value);
+    window.FloraEngine.setGeminiModel(geminiModelInput.value);
     window.FloraEngine.setApiProxyUrl(apiProxyInput.value);
     updateEnginePill();
     const status = document.getElementById('settings-status');
     status.style.color = '#8be04e';
-    status.textContent = 'Saved. Tap "Test Key" to verify connection.';
+    status.textContent = 'Saved. Tap "Test Gemini Key" to verify connection.';
   });
 
   document.getElementById('test-api-btn')?.addEventListener('click', async () => {
     window.FloraEngine.setGrokKey(apiKeyInput.value);
-    window.FloraEngine.setGrokModel(grokModelInput.value);
+    window.FloraEngine.setGeminiModel(geminiModelInput.value);
     window.FloraEngine.setApiProxyUrl(apiProxyInput.value);
     updateEnginePill();
     const status = document.getElementById('settings-status');
     status.style.color = '#ffd166';
-    status.textContent = 'Testing AI API connection...';
+    status.textContent = 'Testing Google Gemini API connection...';
     const res = await window.FloraEngine.testGrokConnection();
     status.style.color = res.ok ? '#8be04e' : '#ff5e3a';
     status.textContent = res.message;

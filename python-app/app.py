@@ -150,6 +150,33 @@ def safe_get_json(url: str, params: dict[str, Any] | None = None, timeout: int =
     return None
 
 
+def is_botanical_text(text: str | None) -> bool:
+    if not text:
+        return False
+    return bool(
+        re.search(
+            r"\b(plant|plants|flower|flowers|flowering|species|genus|family|herb|shrub|tree|perennial|annual|vine|orchid|cactus|succulent|fern|blossom|petal|cultivar|flora|native to|botan|deciduous|evergreen|aquatic)\b",
+            str(text),
+            re.I,
+        )
+    )
+
+
+def is_good_gbif_match(gbif: Any) -> bool:
+    if not isinstance(gbif, dict):
+        return False
+    if gbif.get("matchType") == "NONE":
+        return False
+    rank = str(gbif.get("rank") or "").upper()
+    canon = str(gbif.get("canonicalName") or "")
+    if not canon or rank == "KINGDOM" or canon.lower() == "plantae":
+        return False
+    conf = gbif.get("confidence")
+    if isinstance(conf, (int, float)) and conf < 70:
+        return False
+    return True
+
+
 def strip_botanical_author(name: str) -> str:
     if not name:
         return ""
@@ -361,7 +388,7 @@ def call_ai_provider(
                         break
                     cand = ((data.get("candidates") or [{}])[0]) or {}
                     text_parts = (cand.get("content") or {}).get("parts") or []
-                    text = "\n".join(p.get("text", "") for p in text_parts if p.get("text")).strip()
+                    text = "\n".join(p.get("text", "") for p in text_parts if not p.get("thought") and p.get("text")).strip()
                     chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
                     for c in chunks[:5]:
                         web = c.get("web") or {}
@@ -507,14 +534,15 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
         commons = f_commons.result()
         google_hits = f_google.result()
 
-    # Best Wikipedia entry (skipping disambiguation pages!)
+    # Best Wikipedia entry (skipping disambiguation AND non-plant pages like movies/cars named Rose/Lotus!)
     best_wiki: dict[str, Any] | None = None
-    if isinstance(wiki_sum, dict) and wiki_sum.get("type") != "disambiguation" and wiki_sum.get("extract"):
+    if isinstance(wiki_sum, dict) and wiki_sum.get("type") != "disambiguation" and is_botanical_text(wiki_sum.get("extract") or wiki_sum.get("description")):
         best_wiki = wiki_sum
     elif isinstance(wiki_search, dict):
         pages = sorted(((wiki_search.get("query") or {}).get("pages") or {}).values(), key=lambda p: p.get("index", 99))
-        if pages:
-            p0 = pages[0]
+        bot_pages = [p for p in pages if is_botanical_text(p.get("extract") or "")]
+        if bot_pages:
+            p0 = bot_pages[0]
             best_wiki = {
                 "title": p0.get("title"),
                 "extract": p0.get("extract"),
@@ -522,6 +550,9 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
                 "originalimage": p0.get("original"),
                 "content_urls": {"desktop": {"page": f"https://en.wikipedia.org/?curid={p0.get('pageid')}"}},
             }
+
+    if not is_good_gbif_match(gbif_match):
+        gbif_match = None
 
     inat_results = (inat_data or {}).get("results") or []
     inat_taxon = inat_results[0] if inat_results else None
@@ -757,6 +788,7 @@ def api_health() -> Response:
             "status": "ok",
             "app": "Your Planty (Python Server)",
             "hasServerApiKey": bool(resolve_api_key()),
+        "primaryVision": "gemini",
             "hasGoogleCSE": bool(os.getenv("GOOGLE_CSE_API_KEY") and os.getenv("GOOGLE_CSE_CX")),
             "aliasesCount": len(FLOWER_ALIASES),
         }

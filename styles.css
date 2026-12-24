@@ -70,14 +70,14 @@ html, body {
 
 .brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
-.brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--amber), var(--coral));
-  color: #160c07;
-  display: grid;
-  place-items: center;
+.brand-logo-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--border-warm);
+  background: #18100c;
+  display: block;
 }
 
 .brand-title {
@@ -829,7 +829,7 @@ button { font-family: var(--font-body); }
 .settings-desc code { font-family: var(--font-mono); color: var(--amber); font-size: 0.8em; }
 .settings-label { display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 5px; color: var(--text-main); }
 
-#api-key-input, #grok-model-input, #api-proxy-input {
+#api-key-input, #gemini-model-input, #api-proxy-input {
   width: 100%;
   padding: 10px 12px;
   border-radius: 9px;
