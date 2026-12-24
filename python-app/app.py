@@ -376,6 +376,45 @@ def google_custom_search(
     return results
 
 
+def parse_grounding_metadata(cand: dict[str, Any]) -> tuple[list[dict[str, str]], list[str]]:
+    """Extract real snippets from groundingSupports -> groundingChunks plus webSearchQueries."""
+    meta = cand.get("groundingMetadata") or {}
+    chunks = meta.get("groundingChunks") or []
+    supports = meta.get("groundingSupports") or []
+    queries = [str(q).strip() for q in (meta.get("webSearchQueries") or []) if str(q).strip()][:4]
+
+    snippets_by_idx: dict[int, str] = {}
+    for sup in supports:
+        seg_text = str((sup.get("segment") or {}).get("text") or "").strip()
+        if not seg_text:
+            continue
+        for ci in sup.get("groundingChunkIndices") or []:
+            if isinstance(ci, int):
+                prev = snippets_by_idx.get(ci, "")
+                if not prev:
+                    snippets_by_idx[ci] = seg_text
+                elif len(prev) < 180 and seg_text not in prev:
+                    snippets_by_idx[ci] = f"{prev} {seg_text}"
+
+    links: list[dict[str, str]] = []
+    for idx, c in enumerate(chunks[:8]):
+        web = c.get("web") or {}
+        uri = web.get("uri") or ""
+        if not uri:
+            continue
+        host = (urlparse(uri).hostname or "google.com").removeprefix("www.")
+        links.append(
+            {
+                "label": web.get("title") or host or "Google Search Result",
+                "snippet": snippets_by_idx.get(idx, "")[:220],
+                "url": uri,
+                "displayLink": host,
+                "source": "Google Search Grounding",
+            }
+        )
+    return links, queries
+
+
 def call_ai_provider(
     prompt: str,
     api_key: str,
@@ -386,9 +425,10 @@ def call_ai_provider(
 ) -> dict[str, Any]:
     provider = detect_provider(api_key)
     if provider == "none":
-        return {"text": None, "error": "NO_KEY", "model": None, "groundingLinks": []}
+        return {"text": None, "error": "NO_KEY", "model": None, "groundingLinks": [], "webSearchQueries": []}
 
     grounding_links: list[dict[str, str]] = []
+    web_search_queries: list[str] = []
 
     if provider == "gemini":
         parts: list[dict[str, Any]] = [{"text": prompt}]
@@ -427,23 +467,16 @@ def call_ai_provider(
                     cand = ((data.get("candidates") or [{}])[0]) or {}
                     text_parts = (cand.get("content") or {}).get("parts") or []
                     text = "\n".join(p.get("text", "") for p in text_parts if not p.get("thought") and p.get("text")).strip()
-                    chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
-                    for c in chunks[:6]:
-                        web = c.get("web") or {}
-                        uri = web.get("uri") or ""
-                        if uri:
-                            grounding_links.append(
-                                {
-                                    "label": web.get("title") or "Google Search Result",
-                                    "snippet": "",
-                                    "url": uri,
-                                    "displayLink": urlparse(uri).hostname or "google.com",
-                                    "source": "Google Search Grounding",
-                                }
-                            )
+                    grounding_links, web_search_queries = parse_grounding_metadata(cand)
                     if text:
-                        suffix = " + Google Search" if grounding_links else ""
-                        return {"text": text, "error": None, "model": f"Gemini ({model}){suffix}", "groundingLinks": grounding_links}
+                        suffix = " + Google Search" if (grounding_links or web_search_queries) else ""
+                        return {
+                            "text": text,
+                            "error": None,
+                            "model": f"Gemini ({model}){suffix}",
+                            "groundingLinks": grounding_links,
+                            "webSearchQueries": web_search_queries,
+                        }
                 except Exception as exc:
                     last_err = str(exc)
                     break
@@ -789,7 +822,55 @@ def research_plant_and_photos(
         ]
     )
 
-    search_mode = "Google Custom Search" if google_hits else "Google Direct + Botanical DB"
+    has_native_google = bool(google_hits)
+    google_results = list(google_hits)
+    if not has_native_google:
+        if best_wiki:
+            w_url = ((best_wiki.get("content_urls") or {}).get("desktop") or {}).get("page")
+            if w_url:
+                google_results.append(
+                    {
+                        "label": f"{common_name} — Wikipedia",
+                        "snippet": (best_wiki.get("extract") or "")[:220],
+                        "url": w_url,
+                        "displayLink": "en.wikipedia.org",
+                        "source": "Live Web (Wikipedia)",
+                    }
+                )
+        if inat_id:
+            google_results.append(
+                {
+                    "label": f"{common_name} — iNaturalist",
+                    "snippet": f"{(inat_taxon or {}).get('observations_count') or 0:,} real-world observations ({conservation}).",
+                    "url": f"https://www.inaturalist.org/taxa/{inat_id}",
+                    "displayLink": "inaturalist.org",
+                    "source": "Live Web (iNaturalist)",
+                }
+            )
+        if taxon_key:
+            google_results.append(
+                {
+                    "label": f"{sci_name} — GBIF Global Registry",
+                    "snippet": f"Taxonomy: {taxonomy}.",
+                    "url": f"https://www.gbif.org/species/{taxon_key}",
+                    "displayLink": "gbif.org",
+                    "source": "Live Web (GBIF)",
+                }
+            )
+
+    google_images = (
+        [
+            {"url": gi.get("thumb") or gi["url"], "fullUrl": gi["url"], "title": gi.get("title") or common_name, "source": "Google Images"}
+            for gi in google_img_hits[:6]
+        ]
+        if google_img_hits
+        else [
+            {"url": c["url"], "fullUrl": c["url"], "title": common_name, "source": c["source"]}
+            for c in candidates[:6]
+        ]
+    )
+
+    search_mode = "Google Custom Search" if has_native_google else "Live Botanical Web"
 
     conservation_raw = ((inat_taxon or {}).get("conservation_status") or {}).get("status_name")
     conservation = conservation_raw.replace("_", " ").title() if conservation_raw else ("Threatened" if (inat_taxon or {}).get("threatened") else "Not Listed / Common")
@@ -828,13 +909,19 @@ def research_plant_and_photos(
         "photoCandidates": candidates,
         "photoSource": candidates[0]["source"] if candidates else None,
         "rawQuery": original,
-        "googleResults": google_hits,
+        "googleResults": google_results,
+        "googleSummary": desc[:340],
+        "googleQueries": [original],
         "liveResearch": {
             "query": sci_name,
             "searchEngine": "Google",
             "searchEngineMode": search_mode,
+            "hasNativeGoogle": has_native_google,
             "googleUrls": {"web": google_url, "images": google_img_url, "lens": google_lens_url},
-            "googleResults": google_hits,
+            "googleSummary": desc[:340],
+            "googleQueries": [original],
+            "googleResults": google_results,
+            "googleImages": google_images,
             "updatedAt": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
             "onlineSources": sum([bool(best_wiki), bool(taxon_key), bool(inat_id), bool(papers), bool(sightings), bool(google_hits)]),
             "gbifCount": (gbif_occ or {}).get("count") if isinstance(gbif_occ, dict) else None,
@@ -876,6 +963,69 @@ def api_research() -> Response:
     cse_key = request.headers.get("X-Google-CSE-Key")
     cse_cx = request.headers.get("X-Google-CSE-CX")
     return jsonify(research_plant_and_photos(q, cse_key=cse_key, cse_cx=cse_cx))
+
+
+@app.route("/api/google-search", methods=["POST"])
+def api_google_search() -> Response:
+    """In-app Google Search (zero CORS, official Google CSE + Gemini Grounding + botanical web fallback)."""
+    body = request.get_json(silent=True) or {}
+    query = (body.get("query") or "").strip()
+    lang = body.get("lang") or "English"
+    api_key = resolve_api_key(body.get("apiKey"))
+    gemini_model = body.get("geminiModel") or "gemini-2.5-flash"
+    cse_key = body.get("cseKey")
+    cse_cx = body.get("cseCx")
+
+    if not query:
+        return jsonify({"error": "Empty query"}), 400
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_base = pool.submit(research_plant_and_photos, query, cse_key, cse_cx)
+        f_ai = (
+            pool.submit(
+                call_ai_provider,
+                f'Search Google for "{query}" (plant/flower). Give a concise factual answer in {lang} (3 plain sentences) covering botanical name, origin, care, and safety.',
+                api_key,
+                None,
+                True,
+                "grok-4.7",
+                gemini_model,
+            )
+            if detect_provider(api_key) == "gemini"
+            else None
+        )
+        base = f_base.result()
+        ai_res = f_ai.result() if f_ai else None
+
+    lr = base.get("liveResearch") or {}
+    merged: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in ((ai_res or {}).get("groundingLinks") or []) + (lr.get("googleResults") or []):
+        u = item.get("url")
+        if u and u not in seen:
+            seen.add(u)
+            merged.append(item)
+
+    has_native = bool(lr.get("hasNativeGoogle") or (ai_res or {}).get("groundingLinks"))
+    mode = (
+        "Google Custom Search"
+        if lr.get("hasNativeGoogle")
+        else ("Gemini + Google Search" if (ai_res or {}).get("text") else "Live Botanical Web")
+    )
+    return jsonify(
+        {
+            "query": query,
+            "updatedAt": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+            "searchEngine": "Google",
+            "searchEngineMode": mode,
+            "hasNativeGoogle": has_native,
+            "googleUrls": lr.get("googleUrls") or {},
+            "googleSummary": ((ai_res or {}).get("text") or lr.get("googleSummary") or "")[:420],
+            "googleQueries": (ai_res or {}).get("webSearchQueries") or [query],
+            "googleResults": merged[:8],
+            "googleImages": lr.get("googleImages") or [],
+        }
+    )
 
 
 @app.route("/api/identify", methods=["POST"])
@@ -933,8 +1083,12 @@ def api_identify() -> Response:
                 parsed["liveResearch"] = enriched.get("liveResearch")
                 if res["groundingLinks"]:
                     parsed["googleResults"] = (res["groundingLinks"] + (enriched.get("googleResults") or []))[:8]
+                    parsed["googleQueries"] = res.get("webSearchQueries") or [parsed.get("commonName", "")]
+                    parsed["googleSummary"] = parsed.get("description") or ""
                     parsed["liveResearch"]["googleResults"] = parsed["googleResults"]
-                    parsed["liveResearch"]["searchEngineMode"] = "Gemini Google Grounding"
+                    parsed["liveResearch"]["googleQueries"] = parsed["googleQueries"]
+                    parsed["liveResearch"]["hasNativeGoogle"] = True
+                    parsed["liveResearch"]["searchEngineMode"] = "Gemini + Google Search"
                     parsed["liveResearch"]["sources"] = [
                         {"label": gl["label"][:42], "url": gl["url"]} for gl in res["groundingLinks"][:3]
                     ] + parsed["liveResearch"]["sources"]

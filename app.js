@@ -52,13 +52,27 @@
   const onlineStatusText = document.getElementById('online-status-text');
   const researchStatusMeta = document.getElementById('research-status-meta');
   const googleModeBadge = document.getElementById('google-mode-badge');
+  const resGoogleQueries = document.getElementById('res-google-queries');
+  const resGoogleSummary = document.getElementById('res-google-summary');
+  const resGoogleImagesStrip = document.getElementById('res-google-images-strip');
   const resGoogleList = document.getElementById('res-google-list');
   const resGoogleWebBtn = document.getElementById('res-google-web-btn');
   const resGoogleImgBtn = document.getElementById('res-google-img-btn');
   const resGoogleLensBtn = document.getElementById('res-google-lens-btn');
-  const overviewGoogleWeb = document.getElementById('overview-google-web');
-  const overviewGoogleImages = document.getElementById('overview-google-images');
-  const overviewGoogleLens = document.getElementById('overview-google-lens');
+
+  const overviewGoogleMode = document.getElementById('overview-google-mode');
+  const overviewGoogleQueries = document.getElementById('overview-google-queries');
+  const overviewGoogleSummary = document.getElementById('overview-google-summary');
+  const overviewGoogleImagesStrip = document.getElementById('overview-google-images-strip');
+  const overviewGoogleList = document.getElementById('overview-google-list');
+  const overviewGoogleExternal = document.getElementById('overview-google-external');
+  const seeAllGoogleBtn = document.getElementById('see-all-google-btn');
+
+  const photoLightboxModal = document.getElementById('photo-lightbox-modal');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const lightboxCaption = document.getElementById('lightbox-caption');
+  const lightboxUseBtn = document.getElementById('lightbox-use-btn');
+  let activeLightboxPhoto = null;
   const resGbifCount = document.getElementById('res-gbif-count');
   const resInatCount = document.getElementById('res-inat-count');
   const resConservation = document.getElementById('res-conservation');
@@ -80,12 +94,138 @@
 
   function syncGoogleQuickLinks(query) {
     const urls = window.FloraEngine.buildGoogleUrls(query);
-    if (overviewGoogleWeb) overviewGoogleWeb.href = urls.web;
-    if (overviewGoogleImages) overviewGoogleImages.href = urls.images;
-    if (overviewGoogleLens) overviewGoogleLens.href = urls.lens;
+    if (overviewGoogleExternal) overviewGoogleExternal.href = urls.web;
     if (resGoogleWebBtn) resGoogleWebBtn.href = urls.web;
     if (resGoogleImgBtn) resGoogleImgBtn.href = urls.images;
     if (resGoogleLensBtn) resGoogleLensBtn.href = urls.lens;
+  }
+
+  function openPhotoLightbox(photo) {
+    if (!photoLightboxModal || !lightboxImg || !photo?.url) return;
+    activeLightboxPhoto = photo;
+    lightboxImg.src = photo.fullUrl || photo.url;
+    if (lightboxCaption) lightboxCaption.textContent = `${photo.title || 'Plant Photo'} — ${photo.source || 'Photo'}`;
+    photoLightboxModal.classList.remove('hidden');
+  }
+
+  document.getElementById('close-lightbox-btn')?.addEventListener('click', () => {
+    photoLightboxModal?.classList.add('hidden');
+  });
+  photoLightboxModal?.addEventListener('click', (e) => {
+    if (e.target === photoLightboxModal) photoLightboxModal.classList.add('hidden');
+  });
+  lightboxUseBtn?.addEventListener('click', () => {
+    if (activeLightboxPhoto) {
+      const targetUrl = activeLightboxPhoto.fullUrl || activeLightboxPhoto.url;
+      currentPlant.thumbnailUrl = targetUrl;
+      currentPlant.photoSource = activeLightboxPhoto.source || 'Google Images';
+      applyStagePhoto(targetUrl, activeLightboxPhoto.source || 'Google Images', activeLightboxPhoto.url);
+    }
+    photoLightboxModal?.classList.add('hidden');
+  });
+  seeAllGoogleBtn?.addEventListener('click', () => {
+    switchTab('research');
+    document.getElementById('google-results-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  function renderGoogleCardSection(els, data, maxResults = 8) {
+    if (!els.list) return;
+    const modeLabel = data?.searchEngineMode || 'Google';
+    if (els.badge) els.badge.textContent = modeLabel;
+
+    if (els.queries) {
+      els.queries.innerHTML = '';
+      const qList = Array.isArray(data?.googleQueries) ? data.googleQueries : [];
+      if (qList.length) {
+        qList.slice(0, 4).forEach((qt) => {
+          const span = document.createElement('span');
+          span.className = 'google-query-chip';
+          span.textContent = `Searched: ${qt}`;
+          els.queries.appendChild(span);
+        });
+        els.queries.classList.remove('hidden');
+      } else {
+        els.queries.classList.add('hidden');
+      }
+    }
+
+    if (els.summary) {
+      const sumText = (data?.googleSummary || '').trim();
+      if (sumText) {
+        els.summary.textContent = sumText;
+        els.summary.classList.remove('hidden');
+      } else {
+        els.summary.classList.add('hidden');
+      }
+    }
+
+    if (els.images) {
+      els.images.innerHTML = '';
+      const imgs = Array.isArray(data?.googleImages) ? data.googleImages.slice(0, 6) : [];
+      if (imgs.length) {
+        imgs.forEach((im) => {
+          if (!im?.url) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'google-img-tile';
+          btn.title = `${im.title || 'Plant photo'} (${im.source || 'Photo'}) — Tap to view in-app`;
+          const img = document.createElement('img');
+          img.loading = 'lazy';
+          img.alt = im.title || 'Plant photo';
+          img.src = im.url;
+          img.onerror = () => { btn.remove(); };
+          btn.appendChild(img);
+          btn.addEventListener('click', () => openPhotoLightbox(im));
+          els.images.appendChild(btn);
+        });
+        els.images.classList.remove('hidden');
+      } else {
+        els.images.classList.add('hidden');
+      }
+    }
+
+    els.list.innerHTML = '';
+    const gList = Array.isArray(data?.googleResults) ? data.googleResults.slice(0, maxResults) : [];
+    if (gList.length) {
+      gList.forEach((g) => {
+        const li = document.createElement('li');
+        li.className = 'google-result-item';
+        const meta = document.createElement('div');
+        meta.className = 'google-result-meta';
+        const dom = document.createElement('span');
+        dom.className = 'google-result-domain';
+        dom.textContent = g.displayLink || 'google.com';
+        const src = document.createElement('span');
+        src.className = 'google-result-src';
+        src.textContent = g.source || 'Google Search';
+        meta.appendChild(dom);
+        meta.appendChild(src);
+        li.appendChild(meta);
+
+        const a = document.createElement('a');
+        a.className = 'google-result-title';
+        a.href = g.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = g.label || 'Google Search Result';
+        li.appendChild(a);
+
+        if (g.snippet) {
+          const snip = document.createElement('p');
+          snip.className = 'google-result-snippet';
+          snip.textContent = g.snippet;
+          li.appendChild(snip);
+        }
+        els.list.appendChild(li);
+      });
+    } else {
+      const li = document.createElement('li');
+      li.className = 'google-result-item';
+      li.textContent = navigator.onLine
+        ? 'No web hits returned yet. Add your free Gemini (AQ./AIza) key in Settings for live Google Search Grounding.'
+        : 'Offline — connect to the internet to see live Google results inside the app.';
+      els.list.appendChild(li);
+    }
   }
 
   let activeResearchToken = 0;
@@ -99,42 +239,19 @@
         : 'Offline — connect to the internet for real-time Google research.';
       return;
     }
-    const modeLabel = data.searchEngineMode || 'Google Direct';
-    if (googleModeBadge) googleModeBadge.textContent = modeLabel;
-    researchStatusMeta.textContent = `Search Engine: Google (${modeLabel}) • ${data.onlineSources} live sources • ${data.updatedAt}`;
+    const modeLabel = data.searchEngineMode || 'Google';
+    researchStatusMeta.textContent = `Showing in-app results via ${modeLabel} • ${data.onlineSources || data.googleResults?.length || 0} live sources • ${data.updatedAt}`;
 
-    if (resGoogleList) {
-      resGoogleList.innerHTML = '';
-      const gList = Array.isArray(data.googleResults) ? data.googleResults : [];
-      if (gList.length) {
-        gList.forEach((g) => {
-          const li = document.createElement('li');
-          const a = document.createElement('a');
-          a.href = g.url;
-          a.target = '_blank';
-          a.rel = 'noopener';
-          a.textContent = g.label || 'Google Search Result';
-          li.appendChild(a);
-          if (g.snippet) {
-            const p = document.createElement('div');
-            p.textContent = g.snippet;
-            p.style.marginTop = '3px';
-            p.style.color = '#c8a892';
-            li.appendChild(p);
-          }
-          const small = document.createElement('small');
-          small.textContent = `${g.source || 'Google Search'}${g.displayLink ? ' • ' + g.displayLink : ''}`;
-          li.appendChild(small);
-          resGoogleList.appendChild(li);
-        });
-      } else {
-        const li = document.createElement('li');
-        li.textContent = window.FloraEngine.hasGoogleCse()
-          ? 'No embedded Google Custom Search hits returned for this query — tap "Open Google Search" above.'
-          : 'Tap "Open Google Search" or "Open Google Images" above, or add a Gemini key / Google CSE (key + cx) in Settings for live embedded Google results.';
-        resGoogleList.appendChild(li);
-      }
-    }
+    renderGoogleCardSection(
+      { badge: googleModeBadge, queries: resGoogleQueries, summary: resGoogleSummary, images: resGoogleImagesStrip, list: resGoogleList },
+      data,
+      8
+    );
+    renderGoogleCardSection(
+      { badge: overviewGoogleMode, queries: overviewGoogleQueries, summary: overviewGoogleSummary, images: overviewGoogleImagesStrip, list: overviewGoogleList },
+      data,
+      4
+    );
 
     resGbifCount.textContent = typeof data.gbifCount === 'number' ? data.gbifCount.toLocaleString() : 'N/A';
     resInatCount.textContent = typeof data.inatCount === 'number' ? data.inatCount.toLocaleString() : 'N/A';
@@ -206,8 +323,9 @@
   async function runLiveResearchForPlant(plant, forceRefresh = false) {
     const token = ++activeResearchToken;
     syncGoogleQuickLinks(plant.rawQuery || plant.commonName || plant.scientificName);
-    researchStatusMeta.textContent = `Searching Google, Wikipedia, GBIF, iNaturalist & OpenAlex for ${plant.commonName}...`;
-    if (resGoogleList) resGoogleList.innerHTML = '<li>Fetching live Google results...</li>';
+    researchStatusMeta.textContent = `Fetching live Google results for ${plant.commonName}...`;
+    if (resGoogleList) resGoogleList.innerHTML = '<li class="google-result-item">Searching Google &amp; botanical web inside app...</li>';
+    if (overviewGoogleList) overviewGoogleList.innerHTML = '<li class="google-result-item">Fetching live Google results...</li>';
     resSightingsList.innerHTML = '<li>Fetching live wild sightings...</li>';
     resPapersList.innerHTML = '<li>Fetching peer-reviewed papers...</li>';
     const data = await window.FloraEngine.researchPlantLive(plant, forceRefresh);
@@ -657,10 +775,34 @@
   globalSearchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') lookupAndDisplay(globalSearchInput.value);
   });
-  googleWebSearchBtn?.addEventListener('click', () => {
+  googleWebSearchBtn?.addEventListener('click', async () => {
     const q = (globalSearchInput.value || currentPlant?.commonName || 'plant').trim();
-    const urls = window.FloraEngine.buildGoogleUrls(q);
-    window.open(urls.web, '_blank', 'noopener');
+    if (!q) return;
+    switchTab('research');
+    syncGoogleQuickLinks(q);
+    googleWebSearchBtn.textContent = '...';
+    researchStatusMeta.textContent = `Searching Google in-app for "${q}"...`;
+    if (resGoogleList) resGoogleList.innerHTML = '<li class="google-result-item">Loading live Google results inside the app...</li>';
+    document.getElementById('google-results-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      const lang = window.FloraI18n.getLanguage();
+      const data = await window.FloraEngine.runGoogleSearchInApp(q, lang.name);
+      if (data) {
+        renderGoogleCardSection(
+          { badge: googleModeBadge, queries: resGoogleQueries, summary: resGoogleSummary, images: resGoogleImagesStrip, list: resGoogleList },
+          data,
+          8
+        );
+        renderGoogleCardSection(
+          { badge: overviewGoogleMode, queries: overviewGoogleQueries, summary: overviewGoogleSummary, images: overviewGoogleImagesStrip, list: overviewGoogleList },
+          data,
+          4
+        );
+        researchStatusMeta.textContent = `In-app Google results via ${data.searchEngineMode} • ${data.googleResults?.length || 0} results • ${data.updatedAt}`;
+      }
+    } finally {
+      googleWebSearchBtn.textContent = 'Google';
+    }
   });
 
   // 9. Lightweight 2D Photo View Tuning Sliders

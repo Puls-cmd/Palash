@@ -938,6 +938,51 @@
   }
 
   /**
+   * Parse Gemini groundingMetadata into rich in-app Google search results with real snippets
+   * mapped from groundingSupports -> groundingChunks, plus webSearchQueries.
+   */
+  function parseGroundingMetadata(cand) {
+    const meta = cand?.groundingMetadata || {};
+    const chunks = Array.isArray(meta.groundingChunks) ? meta.groundingChunks : [];
+    const supports = Array.isArray(meta.groundingSupports) ? meta.groundingSupports : [];
+    const webSearchQueries = Array.isArray(meta.webSearchQueries)
+      ? meta.webSearchQueries.filter((q) => typeof q === 'string' && q.trim()).slice(0, 4)
+      : [];
+
+    const snippetsByIdx = {};
+    supports.forEach((sup) => {
+      const segText = String(sup?.segment?.text || '').trim();
+      const idxs = Array.isArray(sup?.groundingChunkIndices) ? sup.groundingChunkIndices : [];
+      if (!segText) return;
+      idxs.forEach((ci) => {
+        if (!snippetsByIdx[ci]) snippetsByIdx[ci] = segText;
+        else if (snippetsByIdx[ci].length < 180 && !snippetsByIdx[ci].includes(segText)) {
+          snippetsByIdx[ci] += ` ${segText}`;
+        }
+      });
+    });
+
+    const groundingLinks = chunks
+      .slice(0, 8)
+      .map((c, idx) => {
+        const w = c?.web;
+        if (!w?.uri) return null;
+        let host = 'google.com';
+        try { host = new URL(w.uri).hostname.replace(/^www\./, ''); } catch { /* ignore */ }
+        return {
+          label: w.title || host || 'Google Search Result',
+          url: w.uri,
+          snippet: (snippetsByIdx[idx] || '').slice(0, 220),
+          displayLink: host,
+          source: 'Google Search Grounding',
+        };
+      })
+      .filter(Boolean);
+
+    return { groundingLinks, webSearchQueries };
+  }
+
+  /**
    * Multi-provider Vision AI (auto-detected by key prefix):
    * - AQ... / AIza... -> Google Gemini Flash (free tier at aistudio.google.com/api-keys)
    * - sk-or-...       -> OpenRouter Free Vision Router (openrouter/free at openrouter.ai/keys)
@@ -946,7 +991,7 @@
    */
   async function callGrok(prompt, imageDataUrl = null, expectJson = false) {
     const key = getGrokKey();
-    if (!key) return { text: null, error: 'NO_KEY' };
+    if (!key) return { text: null, error: 'NO_KEY', groundingLinks: [], webSearchQueries: [] };
 
     const provider = detectProvider(key);
     const proxyUrl = getApiProxyUrl();
@@ -986,18 +1031,16 @@
             const cand = json?.candidates?.[0];
             // Filter out Gemini 2.5 thinking parts (p.thought === true) so JSON parsing stays clean!
             const text = (cand?.content?.parts || []).filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
-            const groundingLinks = (cand?.groundingMetadata?.groundingChunks || [])
-              .slice(0, 6)
-              .map((c) => c?.web)
-              .filter((w) => w?.uri)
-              .map((w) => ({
-                label: w.title || 'Google Search Result',
-                url: w.uri,
-                snippet: '',
-                displayLink: (() => { try { return new URL(w.uri).hostname; } catch { return 'google.com'; } })(),
-                source: 'Google Search Grounding',
-              }));
-            if (text) return { text, error: null, model: `Gemini (${model})${groundingLinks.length ? ' + Google Search' : ''}`, groundingLinks };
+            const { groundingLinks, webSearchQueries } = parseGroundingMetadata(cand);
+            if (text) {
+              return {
+                text,
+                error: null,
+                model: `Gemini (${model})${groundingLinks.length || webSearchQueries.length ? ' + Google Search' : ''}`,
+                groundingLinks,
+                webSearchQueries,
+              };
+            }
           } catch (err) {
             lastErr = !nativeHttp
               ? 'Browser blocked Gemini CORS. Use the Python server (run-python.bat) or Your-Planty.apk.'
@@ -1132,7 +1175,7 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
   "temp": "temperature and humidity range",
   "nurtureSteps": ["step 1", "step 2", "step 3", "step 4"]
 }`;
-      const { text: raw, error: apiError, model: usedModel, groundingLinks } = await callGrok(prompt, compactDataUrl, true);
+      const { text: raw, error: apiError, model: usedModel, groundingLinks, webSearchQueries } = await callGrok(prompt, compactDataUrl, true);
       if (raw) {
         const parsed = extractJsonObject(raw);
         if (parsed && (parsed.commonName || parsed.scientificName)) {
@@ -1145,9 +1188,8 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
           parsed.nurtureSteps = Array.isArray(parsed.nurtureSteps) && parsed.nurtureSteps.length ? parsed.nurtureSteps : ['Check soil moisture before watering.', 'Provide bright indirect light.', 'Inspect leaves weekly for pests.'];
           parsed.uploadedPhoto = compactDataUrl;
           parsed.photoSource = `Captured (${usedModel || 'AI Vision'})`;
-          if (Array.isArray(groundingLinks) && groundingLinks.length) {
-            parsed.googleResults = groundingLinks;
-          }
+          if (Array.isArray(groundingLinks) && groundingLinks.length) parsed.googleResults = groundingLinks;
+          if (Array.isArray(webSearchQueries) && webSearchQueries.length) parsed.googleQueries = webSearchQueries;
           return parsed;
         }
         // Plain-text rescue if a free model ignored JSON formatting
@@ -1294,13 +1336,15 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
   "temp": "temperature and humidity",
   "nurtureSteps": ["step 1", "step 2", "step 3", "step 4"]
 }`;
-      const { text: raw, groundingLinks } = await callGrok(prompt, null, true);
+      const { text: raw, groundingLinks, webSearchQueries } = await callGrok(prompt, null, true);
       if (raw) {
         const parsed = extractJsonObject(raw);
         if (parsed && (parsed.commonName || parsed.scientificName)) {
           const googleHits = await googleWebPromise;
           parsed.rawQuery = q;
           parsed.googleResults = [...googleHits, ...(groundingLinks || [])].slice(0, 8);
+          parsed.googleQueries = Array.isArray(webSearchQueries) && webSearchQueries.length ? webSearchQueries : [q];
+          parsed.googleSummary = parsed.description || '';
           return parsed;
         }
       }
@@ -1439,8 +1483,9 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
       return cached;
     }
 
-    const [googleHits, wikiSum, gbifRaw, inatTaxa, openAlex] = await Promise.all([
+    const [googleHits, googleImgHits, wikiSum, gbifRaw, inatTaxa, openAlex] = await Promise.all([
       hasGoogleCse() ? searchGoogleCSE(plant?.rawQuery || common || query, false, 6) : Promise.resolve([]),
+      hasGoogleCse() ? searchGoogleCSE(plant?.rawQuery || common || query, true, 6) : Promise.resolve([]),
       safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`),
       safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(query)}&kingdom=Plantae`),
       safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&iconic_taxa=Plantae&per_page=1&is_active=true`),
@@ -1452,21 +1497,44 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     const inatTaxon = inatTaxa?.results?.[0] || null;
     const inatId = inatTaxon?.id || null;
 
-    // Merge official Google CSE results with any Gemini Google Search grounding links already attached
+    // If user has a Gemini key (AQ./AIza) and no Google results were attached yet, fetch live Google Grounding directly!
+    let liveGroundingLinks = [];
+    let liveGroundingQueries = Array.isArray(plant?.googleQueries) ? plant.googleQueries : [];
+    let liveGoogleSummary = plant?.googleSummary || '';
     const existingGoogle = Array.isArray(plant?.googleResults) ? plant.googleResults : [];
+
+    if (!googleHits.length && !existingGoogle.length && detectProvider() === 'gemini') {
+      const gRes = await callGrok(
+        `Search Google for the plant or flower "${common || query}" (${query}). Summarize its identity, native origin, sunlight, watering, and pet safety in 2-3 clear plain-text sentences.`,
+        null,
+        false
+      );
+      if (gRes?.text) {
+        liveGoogleSummary = gRes.text.slice(0, 420);
+        liveGroundingLinks = gRes.groundingLinks || [];
+        if (gRes.webSearchQueries?.length) liveGroundingQueries = gRes.webSearchQueries;
+      }
+    }
+
+    // Merge Google CSE results + Gemini Google Grounding results (never empty when live botanical sources exist!)
     const googleSeen = new Set();
     const googleResults = [];
-    [...googleHits, ...existingGoogle].forEach((g) => {
+    const pushGoogle = (g) => {
       if (!g?.url || googleSeen.has(g.url)) return;
       googleSeen.add(g.url);
+      let host = g.displayLink || 'google.com';
+      if (!g.displayLink) {
+        try { host = new URL(g.url).hostname.replace(/^www\./, ''); } catch { host = 'google.com'; }
+      }
       googleResults.push({
         label: g.label || 'Google Search Result',
         snippet: g.snippet || '',
         url: g.url,
-        displayLink: g.displayLink || (() => { try { return new URL(g.url).hostname; } catch { return 'google.com'; } })(),
+        displayLink: host,
         source: g.source || 'Google Search',
       });
-    });
+    };
+    [...googleHits, ...existingGoogle, ...liveGroundingLinks].forEach(pushGoogle);
 
     // Fetch live global occurrence records & recent wild sightings in parallel
     const [gbifOcc, inatObs] = await Promise.all([
@@ -1537,17 +1605,70 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     if (papers.length) activeSourcesCount++;
     if (sightings.length) activeSourcesCount++;
 
+    // If neither Google CSE nor Gemini grounding returned results, populate real live botanical web hits in-app!
+    const hasNativeGoogle = googleResults.length > 0;
+    if (!hasNativeGoogle) {
+      if (wikiSum && wikiSum.type !== 'disambiguation' && wikiSum.content_urls?.desktop?.page) {
+        pushGoogle({
+          label: `${wikiSum.title || common || query} — Wikipedia`,
+          snippet: (wikiSum.extract || '').slice(0, 220),
+          url: wikiSum.content_urls.desktop.page,
+          displayLink: 'en.wikipedia.org',
+          source: 'Live Web (Wikipedia)',
+        });
+      }
+      if (inatTaxon?.id) {
+        pushGoogle({
+          label: `${inatTaxon.preferred_common_name || inatTaxon.name} — iNaturalist`,
+          snippet: `${(inatTaxon.observations_count || 0).toLocaleString()} real-world plant observations (${conservation}).`,
+          url: `https://www.inaturalist.org/taxa/${inatTaxon.id}`,
+          displayLink: 'inaturalist.org',
+          source: 'Live Web (iNaturalist)',
+        });
+      }
+      if (taxonKey) {
+        pushGoogle({
+          label: `${gbifMatch?.canonicalName || query} — GBIF Global Registry`,
+          snippet: `Taxonomy: ${taxonomyParts.join(' › ')}.`,
+          url: `https://www.gbif.org/species/${taxonKey}`,
+          displayLink: 'gbif.org',
+          source: 'Live Web (GBIF)',
+        });
+      }
+      papers.slice(0, 2).forEach((p) => {
+        if (p.url) {
+          pushGoogle({
+            label: p.title.slice(0, 80),
+            snippet: `${p.journal}${p.year ? ' (' + p.year + ')' : ''} • ${p.citations} citations`,
+            url: p.url,
+            displayLink: 'openalex.org',
+            source: 'Scholarly Paper',
+          });
+        }
+      });
+    }
+
+    const googleImages = googleImgHits.length
+      ? googleImgHits.slice(0, 6).map((gi) => ({ url: gi.thumb || gi.url, fullUrl: gi.url, title: gi.title || common || query, source: 'Google Images' }))
+      : (Array.isArray(plant?.photoCandidates) && plant.photoCandidates.length
+          ? plant.photoCandidates.slice(0, 6).map((c) => ({ url: c.url, fullUrl: c.url, title: common || query, source: c.source || 'Botanical Photo' }))
+          : (wikiSum?.thumbnail?.source ? [{ url: wikiSum.thumbnail.source, fullUrl: wikiSum.originalimage?.source || wikiSum.thumbnail.source, title: common || query, source: 'Wikipedia Photo' }] : []));
+
     const searchEngineMode = googleHits.length
       ? 'Google Custom Search'
-      : (existingGoogle.length ? 'Gemini Google Grounding' : (hasGoogleCse() ? 'Google Search (Empty Hit)' : 'Google Direct + Botanical DB'));
+      : (existingGoogle.length || liveGroundingLinks.length ? 'Gemini + Google Search' : 'Live Botanical Web');
 
     const result = {
       query,
       updatedAt: new Date().toLocaleTimeString(),
       searchEngine: 'Google',
       searchEngineMode,
+      hasNativeGoogle,
       googleUrls,
+      googleSummary: liveGoogleSummary || ((wikiSum && wikiSum.type !== 'disambiguation' && wikiSum.extract) ? wikiSum.extract.slice(0, 340) : ''),
+      googleQueries: liveGroundingQueries,
       googleResults,
+      googleImages,
       onlineSources: activeSourcesCount,
       liveExtract: (wikiSum && wikiSum.type !== 'disambiguation' && wikiSum.extract) ? wikiSum.extract : null,
       gbifCount: typeof gbifOcc?.count === 'number' ? gbifOcc.count : null,
@@ -1563,6 +1684,116 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
 
     liveResearchCache.set(cacheKey, result);
     return result;
+  }
+
+  /**
+   * Dedicated In-App Google Search (used by the top-bar "Google" button — stays 100% inside the app!).
+   * Uses Google CSE + Gemini Google Search Grounding + live botanical web/image fallback.
+   */
+  async function runGoogleSearchInApp(query, langName = 'English') {
+    const q = (query || '').trim();
+    if (!q) return null;
+
+    if (await checkPythonBackend()) {
+      try {
+        const res = await fetch('/api/google-search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: q,
+            lang: langName,
+            apiKey: getGrokKey(),
+            geminiModel: getGeminiModel(),
+            cseKey: getGoogleCseKey(),
+            cseCx: getGoogleCseCx(),
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && (data.results?.length || data.summary)) return data;
+        }
+      } catch { /* fall through to client-side path */ }
+    }
+
+    const resolvedQ = resolveFlowerAlias(q);
+    const [cseWeb, cseImg, photoPack, wikiSearch, openAlex, gRes] = await Promise.all([
+      hasGoogleCse() ? searchGoogleCSE(q, false, 6) : Promise.resolve([]),
+      hasGoogleCse() ? searchGoogleCSE(q, true, 6) : Promise.resolve([]),
+      fetchRealPlantImage(resolvedQ, q, q),
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' plant flower')}&gsrlimit=4&prop=extracts|pageimages&exintro=1&explaintext=1&exchars=240&piprop=thumbnail&pithumbsize=480&format=json&origin=*`),
+      safeFetchJson(`https://api.openalex.org/works?search=${encodeURIComponent(resolvedQ + ' plant')}&per-page=2&sort=relevance_score:desc`),
+      detectProvider() === 'gemini'
+        ? callGrok(`Search Google for "${q}" (plant/flower). Give a concise factual answer in ${langName} (3 sentences, plain text) covering its botanical name, origin, care, and safety.`, null, false)
+        : Promise.resolve({ text: null, groundingLinks: [], webSearchQueries: [] }),
+    ]);
+
+    const seen = new Set();
+    const results = [];
+    const push = (item) => {
+      if (!item?.url || seen.has(item.url)) return;
+      seen.add(item.url);
+      let host = item.displayLink || 'google.com';
+      if (!item.displayLink) {
+        try { host = new URL(item.url).hostname.replace(/^www\./, ''); } catch { host = 'google.com'; }
+      }
+      results.push({
+        label: item.label || host,
+        snippet: item.snippet || '',
+        url: item.url,
+        displayLink: host,
+        source: item.source || 'Google Search',
+      });
+    };
+
+    cseWeb.forEach(push);
+    (gRes?.groundingLinks || []).forEach(push);
+    const hasNativeGoogle = results.length > 0;
+
+    // Add live Wikipedia & OpenAlex results when native Google hits aren't present (or to fill out short lists)
+    if (results.length < 3) {
+      const pages = Object.values(wikiSearch?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+      pages.forEach((p) => {
+        push({
+          label: `${p.title} — Wikipedia`,
+          snippet: p.extract || '',
+          url: `https://en.wikipedia.org/?curid=${p.pageid}`,
+          displayLink: 'en.wikipedia.org',
+          source: 'Live Web (Wikipedia)',
+        });
+      });
+      (openAlex?.results || []).forEach((w) => {
+        if (w?.doi || w?.id) {
+          push({
+            label: w.title || 'Botanical Research Study',
+            snippet: `${w.primary_location?.source?.display_name || 'OpenAlex'} • ${w.publication_year || ''} • ${w.cited_by_count || 0} citations`,
+            url: w.doi || w.id,
+            displayLink: 'openalex.org',
+            source: 'Scholarly Paper',
+          });
+        }
+      });
+    }
+
+    const images = cseImg.length
+      ? cseImg.slice(0, 6).map((gi) => ({ url: gi.thumb || gi.url, fullUrl: gi.url, title: gi.title || q, source: 'Google Images' }))
+      : (photoPack?.candidates || []).slice(0, 6).map((c) => ({ url: c.url, fullUrl: c.url, title: q, source: c.source || 'Botanical Photo' }));
+
+    const mode = cseWeb.length
+      ? 'Google Custom Search'
+      : (gRes?.groundingLinks?.length || gRes?.text ? 'Gemini + Google Search' : 'Live Botanical Web');
+
+    return {
+      query: q,
+      updatedAt: new Date().toLocaleTimeString(),
+      searchEngine: 'Google',
+      searchEngineMode: mode,
+      hasNativeGoogle,
+      googleUrls: buildGoogleUrls(q),
+      googleSummary: gRes?.text ? gRes.text.slice(0, 420) : (results[0]?.snippet || ''),
+      googleQueries: gRes?.webSearchQueries?.length ? gRes.webSearchQueries : [q],
+      googleResults: results.slice(0, 8),
+      googleImages: images,
+    };
   }
 
   /**
@@ -1682,6 +1913,7 @@ Answer concisely (2–4 clear sentences suitable for spoken audio, plain text wi
     getNeuralStatus: () => neuralStatus,
     fetchRealPlantImage,
     researchPlantLive,
+    runGoogleSearchInApp,
     diagnosePhoto,
     lookupAnyPlant,
     askBotanist,

@@ -185,7 +185,7 @@
       <div class="tabs-bar tabs-4">
         <button class="tab-btn active" data-tab="diagnosis" data-i18n="tabDiagnosis">Overview</button>
         <button class="tab-btn" data-tab="nurture" data-i18n="tabNurture">Care</button>
-        <button class="tab-btn" data-tab="research">Live Research</button>
+        <button class="tab-btn" data-tab="research">Google</button>
         <button class="tab-btn" data-tab="talk" data-i18n="tabTalk">Talking AI</button>
       </div>
 
@@ -206,14 +206,18 @@
           <p class="card-body-lg" id="plant-description">Prized across cultures for layered fragrance and velvety petals, the China Rose blooms repeatedly from spring through autumn on thorny woody canes.</p>
         </div>
 
-        <div class="card max-card google-quick-card">
-          <div class="google-quick-row">
-            <span class="google-engine-badge">Search Engine: Google</span>
-            <div class="google-quick-actions">
-              <a id="overview-google-web" class="source-link-chip" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Google Web</a>
-              <a id="overview-google-images" class="source-link-chip" href="https://www.google.com/search?tbm=isch&amp;q=Red+Rose+flower+plant" target="_blank" rel="noopener">Google Images</a>
-              <a id="overview-google-lens" class="source-link-chip" href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens</a>
-            </div>
+        <div id="overview-google-card" class="card max-card google-inapp-card">
+          <div class="card-title-row google-card-head">
+            <span class="section-label">Google Results (In-App)</span>
+            <span class="engine-badge" id="overview-google-mode">Google</span>
+          </div>
+          <div id="overview-google-queries" class="google-queries-row hidden"></div>
+          <p id="overview-google-summary" class="google-summary-box hidden"></p>
+          <div id="overview-google-images-strip" class="google-img-strip hidden"></div>
+          <ul id="overview-google-list" class="google-results-list"></ul>
+          <div class="google-card-footer">
+            <button id="see-all-google-btn" class="btn-outline" type="button">See All Results &amp; Photos</button>
+            <a id="overview-google-external" class="google-ext-link" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Open on google.com</a>
           </div>
         </div>
 
@@ -273,17 +277,20 @@
           <button id="refresh-research-btn" class="btn-accent-warm">Refresh Live</button>
         </div>
 
-        <div id="google-results-card" class="card max-card">
+        <div id="google-results-card" class="card max-card google-inapp-card">
           <div class="card-title-row google-card-head">
-            <span class="section-label">Google Search Results</span>
-            <span class="engine-badge" id="google-mode-badge">Google Direct</span>
+            <span class="section-label">Google Results (In-App)</span>
+            <span class="engine-badge" id="google-mode-badge">Google</span>
           </div>
-          <div class="google-quick-actions google-tab-actions">
-            <a id="res-google-web-btn" class="source-link-chip" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Open Google Search</a>
-            <a id="res-google-img-btn" class="source-link-chip" href="https://www.google.com/search?tbm=isch&amp;q=Red+Rose+flower+plant" target="_blank" rel="noopener">Open Google Images</a>
-            <a id="res-google-lens-btn" class="source-link-chip" href="https://lens.google.com/" target="_blank" rel="noopener">Open Google Lens</a>
+          <div id="res-google-queries" class="google-queries-row hidden"></div>
+          <p id="res-google-summary" class="google-summary-box hidden"></p>
+          <div id="res-google-images-strip" class="google-img-strip hidden"></div>
+          <ul id="res-google-list" class="google-results-list"></ul>
+          <div class="google-quick-actions google-tab-actions" style="margin-top:10px;">
+            <a id="res-google-web-btn" class="source-link-chip" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Open on google.com</a>
+            <a id="res-google-img-btn" class="source-link-chip" href="https://www.google.com/search?tbm=isch&amp;q=Red+Rose+flower+plant" target="_blank" rel="noopener">More on Google Images</a>
+            <a id="res-google-lens-btn" class="source-link-chip" href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens</a>
           </div>
-          <ul id="res-google-list" class="research-list" style="margin-top:10px;"></ul>
         </div>
 
         <div class="stats-grid-4">
@@ -494,6 +501,22 @@
             <p>Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</p>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Photo Viewer Modal (Zero leaving the app!) -->
+  <div id="photo-lightbox-modal" class="modal hidden">
+    <div class="modal-card lightbox-card">
+      <div class="modal-header">
+        <h3 id="lightbox-caption">Plant Photo</h3>
+        <button id="close-lightbox-btn" class="btn-mini danger">Close</button>
+      </div>
+      <div class="lightbox-frame">
+        <img id="lightbox-img" alt="Selected plant photo" />
+      </div>
+      <div class="settings-actions" style="margin-top:12px;">
+        <button id="lightbox-use-btn" class="btn-primary-warm full-w">Use as Main Photo</button>
       </div>
     </div>
   </div>
