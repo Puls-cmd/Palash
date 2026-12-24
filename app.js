@@ -47,6 +47,119 @@
   const cameraVideo = document.getElementById('camera-video');
   const cameraLiveReadout = document.getElementById('camera-live-readout');
 
+  const onlineStatusPill = document.getElementById('online-status-pill');
+  const onlineStatusText = document.getElementById('online-status-text');
+  const researchStatusMeta = document.getElementById('research-status-meta');
+  const resGbifCount = document.getElementById('res-gbif-count');
+  const resInatCount = document.getElementById('res-inat-count');
+  const resConservation = document.getElementById('res-conservation');
+  const resRank = document.getElementById('res-rank');
+  const resTaxonomy = document.getElementById('res-taxonomy');
+  const resCountries = document.getElementById('res-countries');
+  const resSightingsList = document.getElementById('res-sightings-list');
+  const resPapersList = document.getElementById('res-papers-list');
+  const resSourcesLinks = document.getElementById('res-sources-links');
+
+  function updateOnlineBadge() {
+    const online = navigator.onLine;
+    if (onlineStatusPill) onlineStatusPill.classList.toggle('offline', !online);
+    if (onlineStatusText) onlineStatusText.textContent = online ? 'Live Net' : 'Offline';
+  }
+  window.addEventListener('online', updateOnlineBadge);
+  window.addEventListener('offline', updateOnlineBadge);
+  updateOnlineBadge();
+
+  let activeResearchToken = 0;
+  function renderLiveResearch(data) {
+    if (!data) {
+      researchStatusMeta.textContent = navigator.onLine
+        ? 'Live research unavailable for this specimen.'
+        : 'Offline — connect to the internet for real-time research.';
+      return;
+    }
+    researchStatusMeta.textContent = `${data.onlineSources} live internet sources • Updated ${data.updatedAt}`;
+    resGbifCount.textContent = typeof data.gbifCount === 'number' ? data.gbifCount.toLocaleString() : 'N/A';
+    resInatCount.textContent = typeof data.inatCount === 'number' ? data.inatCount.toLocaleString() : 'N/A';
+    resConservation.textContent = data.conservation || '—';
+    resRank.textContent = String(data.rank || 'SPECIES').toUpperCase();
+    resTaxonomy.textContent = data.taxonomy || 'Plantae';
+    resCountries.textContent = data.topCountries?.length
+      ? `Observed in: ${data.topCountries.join(', ')}`
+      : 'Country occurrence data unavailable for this query.';
+
+    resSightingsList.innerHTML = '';
+    if (data.sightings?.length) {
+      data.sightings.forEach((s) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = s.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = s.place;
+        const small = document.createElement('small');
+        small.textContent = `Spotted ${s.date} • Observer: ${s.observer}`;
+        li.appendChild(a);
+        li.appendChild(small);
+        resSightingsList.appendChild(li);
+      });
+    } else {
+      const li = document.createElement('li');
+      li.textContent = 'No recent public sightings returned.';
+      resSightingsList.appendChild(li);
+    }
+
+    resPapersList.innerHTML = '';
+    if (data.papers?.length) {
+      data.papers.forEach((p) => {
+        const li = document.createElement('li');
+        if (p.url) {
+          const a = document.createElement('a');
+          a.href = p.url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = p.title;
+          li.appendChild(a);
+        } else {
+          li.textContent = p.title;
+        }
+        const small = document.createElement('small');
+        small.textContent = `${p.journal}${p.year ? ' • ' + p.year : ''} • ${p.citations} citations`;
+        li.appendChild(small);
+        resPapersList.appendChild(li);
+      });
+    } else {
+      const li = document.createElement('li');
+      li.textContent = 'No peer-reviewed papers matched this query.';
+      resPapersList.appendChild(li);
+    }
+
+    resSourcesLinks.innerHTML = '';
+    (data.sources || []).forEach((src) => {
+      const a = document.createElement('a');
+      a.className = 'source-link-chip';
+      a.href = src.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = src.label;
+      resSourcesLinks.appendChild(a);
+    });
+  }
+
+  async function runLiveResearchForPlant(plant, forceRefresh = false) {
+    const token = ++activeResearchToken;
+    researchStatusMeta.textContent = `Searching Wikipedia, GBIF, iNaturalist & OpenAlex for ${plant.commonName}...`;
+    resSightingsList.innerHTML = '<li>Fetching live wild sightings...</li>';
+    resPapersList.innerHTML = '<li>Fetching peer-reviewed papers...</li>';
+    const data = await window.FloraEngine.researchPlantLive(plant, forceRefresh);
+    if (token !== activeResearchToken) return;
+    plant.liveResearch = data;
+    renderLiveResearch(data);
+  }
+
+  document.getElementById('refresh-research-btn')?.addEventListener('click', () => {
+    runLiveResearchForPlant(currentPlant, true);
+  });
+
   const settingsModal = document.getElementById('settings-modal');
   const apiKeyInput = document.getElementById('api-key-input');
   const grokModelInput = document.getElementById('grok-model-input');
@@ -218,6 +331,7 @@
     });
 
     loadRealPhotoForPlant(plant);
+    runLiveResearchForPlant(plant, false);
     if (speakNow) speakCurrentReport();
   }
 
@@ -514,12 +628,26 @@
   const chatMessages = document.getElementById('chat-messages');
   const chatInput = document.getElementById('chat-input');
 
-  function appendChatMsg(text, sender) {
+  function appendChatMsg(text, sender, sources = null) {
     const row = document.createElement('div');
     row.className = `chat-msg ${sender}`;
     const bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
     bubble.textContent = text;
+    if (Array.isArray(sources) && sources.length) {
+      const srcWrap = document.createElement('div');
+      srcWrap.className = 'msg-sources';
+      sources.forEach((s) => {
+        if (!s?.url) return;
+        const a = document.createElement('a');
+        a.href = s.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = s.label || 'Source';
+        srcWrap.appendChild(a);
+      });
+      bubble.appendChild(srcWrap);
+    }
     row.appendChild(bubble);
     chatMessages.appendChild(row);
     chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -532,11 +660,13 @@
     appendChatMsg(text, 'user');
 
     const lang = window.FloraI18n.getLanguage();
-    let reply = await window.FloraEngine.askBotanist(text, currentPlant, lang.name);
+    const res = await window.FloraEngine.askBotanist(text, currentPlant, lang.name);
+    let reply = typeof res === 'string' ? res : res.text;
+    const sources = typeof res === 'object' ? (res.sources || []) : [];
     if (lang.short !== 'en' && !window.FloraEngine.getGrokKey()) {
       reply = await window.FloraI18n.translateText(reply, lang.short);
     }
-    appendChatMsg(reply, 'ai');
+    appendChatMsg(reply, 'ai', sources);
     window.FloraVoice.speak(reply, lang.code);
   }
 

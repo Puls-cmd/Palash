@@ -45,6 +45,10 @@
       </div>
 
       <div class="top-center-controls">
+        <span id="online-status-pill" class="online-pill" title="Real-Time Internet Research Status">
+          <span class="online-dot"></span>
+          <span id="online-status-text">Live Net</span>
+        </span>
         <button id="install-app-btn" class="btn-outline" title="Install as App">Install</button>
 
         <div class="lang-select-wrap" title="Select Language">
@@ -182,9 +186,10 @@
       </div>
 
       <!-- Clean Tabs Bar -->
-      <div class="tabs-bar">
+      <div class="tabs-bar tabs-4">
         <button class="tab-btn active" data-tab="diagnosis" data-i18n="tabDiagnosis">Overview</button>
-        <button class="tab-btn" data-tab="nurture" data-i18n="tabNurture">Care &amp; Safety</button>
+        <button class="tab-btn" data-tab="nurture" data-i18n="tabNurture">Care</button>
+        <button class="tab-btn" data-tab="research">Live Research</button>
         <button class="tab-btn" data-tab="talk" data-i18n="tabTalk">Talking AI</button>
       </div>
 
@@ -251,7 +256,58 @@
         </div>
       </div>
 
-      <!-- Tab 3: Talking AI -->
+      <!-- Tab 3: Real-Time Online Research -->
+      <div id="tab-research" class="tab-content">
+        <div class="card max-card research-header-card">
+          <div>
+            <span class="info-label">Real-Time Internet Research</span>
+            <p class="research-meta" id="research-status-meta">Waiting for live research query...</p>
+          </div>
+          <button id="refresh-research-btn" class="btn-accent-warm">Refresh Live</button>
+        </div>
+
+        <div class="stats-grid-4">
+          <div class="card stat-card">
+            <span class="stat-label">GBIF Global Records</span>
+            <strong class="stat-value" id="res-gbif-count">—</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">iNaturalist Sightings</span>
+            <strong class="stat-value" id="res-inat-count">—</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Conservation Status</span>
+            <strong class="stat-value" id="res-conservation">—</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Taxon Rank</span>
+            <strong class="stat-value" id="res-rank">—</strong>
+          </div>
+        </div>
+
+        <div class="card max-card">
+          <span class="info-label">Live Taxonomy &amp; Global Distribution</span>
+          <p class="taxonomy-line" id="res-taxonomy">Loading taxonomic hierarchy...</p>
+          <p class="card-body-lg" id="res-countries" style="margin-top:8px;">Observed regions will appear here from live GBIF records.</p>
+        </div>
+
+        <div class="card max-card">
+          <span class="info-label">Recent Wild Sightings (iNaturalist Live)</span>
+          <ul id="res-sightings-list" class="research-list"></ul>
+        </div>
+
+        <div class="card max-card">
+          <span class="info-label">Peer-Reviewed Research Papers (OpenAlex Live)</span>
+          <ul id="res-papers-list" class="research-list"></ul>
+        </div>
+
+        <div class="card max-card">
+          <span class="info-label">Verified Web Sources</span>
+          <div id="res-sources-links" class="source-links"></div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Talking AI -->
       <div id="tab-talk" class="tab-content">
         <div class="card max-card voice-bar-card">
           <div class="voice-bar-left">

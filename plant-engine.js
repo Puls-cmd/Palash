@@ -1073,31 +1073,206 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
   }
 
   /**
-   * Conversational Botanist ("Your Planty AI" via xAI Grok API)
+   * Real-Time Multi-Source Web Research Engine (100% Free, No Key Needed!)
+   * Queries live internet APIs in parallel for ANY plant species:
+   * - Wikipedia REST & Search (live summary + article link)
+   * - GBIF Species Match + Occurrences (full taxonomy, total records, live countries)
+   * - iNaturalist Taxa + Recent Wild Sightings (global count, conservation status, recent locations)
+   * - OpenAlex Scientific Works (peer-reviewed research papers + DOIs)
+   */
+  const liveResearchCache = new Map();
+
+  async function researchPlantLive(plant, forceRefresh = false) {
+    const cleanSci = stripBotanicalAuthor(plant?.scientificName || '');
+    const common = (plant?.commonName || '').trim();
+    const query = cleanSci && !/api key|error|local scan|broadleaf|flowering|succulent/i.test(cleanSci)
+      ? cleanSci
+      : common;
+
+    if (!query || query.length < 2) return null;
+    const cacheKey = query.toLowerCase();
+    if (!forceRefresh && liveResearchCache.has(cacheKey)) {
+      return liveResearchCache.get(cacheKey);
+    }
+
+    const [wikiSum, gbifMatch, inatTaxa, openAlex] = await Promise.all([
+      safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`),
+      safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(query)}&kingdom=Plantae`),
+      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&iconic_taxa=Plantae&per_page=1&is_active=true`),
+      safeFetchJson(`https://api.openalex.org/works?search=${encodeURIComponent(query + ' plant')}&per-page=3&sort=relevance_score:desc`)
+    ]);
+
+    const taxonKey = gbifMatch?.usageKey || gbifMatch?.speciesKey || null;
+    const inatTaxon = inatTaxa?.results?.[0] || null;
+    const inatId = inatTaxon?.id || null;
+
+    // Fetch live global occurrence records & recent wild sightings in parallel
+    const [gbifOcc, inatObs] = await Promise.all([
+      taxonKey ? safeFetchJson(`https://api.gbif.org/v1/occurrence/search?taxonKey=${taxonKey}&limit=16`) : Promise.resolve(null),
+      inatId ? safeFetchJson(`https://api.inaturalist.org/v1/observations?taxon_id=${inatId}&order_by=created_at&per_page=4`) : Promise.resolve(null),
+    ]);
+
+    const countryCounts = {};
+    (gbifOcc?.results || []).forEach((r) => {
+      if (r.country) countryCounts[r.country] = (countryCounts[r.country] || 0) + 1;
+    });
+    const topCountries = Object.entries(countryCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([name]) => name);
+
+    const sightings = (inatObs?.results || []).map((o) => ({
+      place: o.place_guess || 'Wild location',
+      date: o.observed_on || (o.created_at ? o.created_at.slice(0, 10) : 'Recent'),
+      observer: o.user?.login || 'iNaturalist contributor',
+      url: o.uri || `https://www.inaturalist.org/observations/${o.id}`,
+    }));
+
+    const papers = (openAlex?.results || []).map((w) => ({
+      title: w.title || 'Botanical research study',
+      year: w.publication_year || '',
+      citations: w.cited_by_count ?? 0,
+      journal: w.primary_location?.source?.display_name || 'OpenAlex Scholarly Index',
+      url: w.doi || w.id || '',
+    }));
+
+    const taxonomyParts = [
+      gbifMatch?.kingdom || 'Plantae',
+      gbifMatch?.phylum,
+      gbifMatch?.class,
+      gbifMatch?.order,
+      gbifMatch?.family || plant?.family,
+      gbifMatch?.genus,
+      gbifMatch?.species || cleanSci,
+    ].filter(Boolean);
+
+    const wikiUrl = (wikiSum && wikiSum.type !== 'disambiguation' && wikiSum.content_urls?.desktop?.page)
+      ? wikiSum.content_urls.desktop.page
+      : (inatTaxon?.wikipedia_url || `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(query)}`);
+
+    const conservation = inatTaxon?.conservation_status?.status_name
+      ? inatTaxon.conservation_status.status_name.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())
+      : (inatTaxon?.threatened ? 'Threatened' : 'Not Listed / Common');
+
+    const sources = [
+      { label: 'Wikipedia', url: wikiUrl },
+      { label: 'iNaturalist', url: inatId ? `https://www.inaturalist.org/taxa/${inatId}` : `https://www.inaturalist.org/search?q=${encodeURIComponent(query)}` },
+      { label: 'GBIF Database', url: taxonKey ? `https://www.gbif.org/species/${taxonKey}` : `https://www.gbif.org/species/search?q=${encodeURIComponent(query)}` },
+      { label: 'POWO (Kew Gardens)', url: `https://powo.science.kew.org/?q=${encodeURIComponent(cleanSci || query)}` },
+      { label: 'OpenAlex Papers', url: `https://openalex.org/works?page=1&filter=default.search:${encodeURIComponent(query)}` },
+    ];
+
+    let activeSourcesCount = 0;
+    if (wikiSum?.extract) activeSourcesCount++;
+    if (gbifMatch?.usageKey) activeSourcesCount++;
+    if (inatTaxon?.id) activeSourcesCount++;
+    if (papers.length) activeSourcesCount++;
+    if (sightings.length) activeSourcesCount++;
+
+    const result = {
+      query,
+      updatedAt: new Date().toLocaleTimeString(),
+      onlineSources: activeSourcesCount,
+      liveExtract: (wikiSum && wikiSum.type !== 'disambiguation' && wikiSum.extract) ? wikiSum.extract : null,
+      gbifCount: typeof gbifOcc?.count === 'number' ? gbifOcc.count : null,
+      inatCount: typeof inatTaxon?.observations_count === 'number' ? inatTaxon.observations_count : null,
+      conservation,
+      rank: gbifMatch?.rank || inatTaxon?.rank || 'SPECIES',
+      taxonomy: taxonomyParts.join(' › '),
+      topCountries,
+      sightings,
+      papers,
+      sources,
+    };
+
+    liveResearchCache.set(cacheKey, result);
+    return result;
+  }
+
+  /**
+   * Real-time web snippet lookup specifically for grounding Talking AI answers (Live RAG)
+   */
+  async function fetchLiveWebSnippets(question, plant) {
+    const searchTopic = `${plant?.commonName || ''} ${question}`.trim();
+    const [wikiQ, oaQ] = await Promise.all([
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(searchTopic)}&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&exchars=320&format=json&origin=*`, 5000),
+      safeFetchJson(`https://api.openalex.org/works?search=${encodeURIComponent(searchTopic)}&per-page=2&sort=relevance_score:desc`, 5000),
+    ]);
+
+    const snippets = [];
+    const links = [];
+    const pages = Object.values(wikiQ?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+    pages.slice(0, 2).forEach((p) => {
+      if (p?.extract) {
+        snippets.push(`[Wikipedia: ${p.title}] ${p.extract}`);
+        links.push({ label: p.title, url: `https://en.wikipedia.org/?curid=${p.pageid}` });
+      }
+    });
+    (oaQ?.results || []).slice(0, 1).forEach((w) => {
+      if (w?.title) {
+        snippets.push(`[Research Paper ${w.publication_year || ''}] ${w.title} (${w.cited_by_count || 0} citations)`);
+        if (w.doi || w.id) links.push({ label: `Paper (${w.publication_year || 'Study'})`, url: w.doi || w.id });
+      }
+    });
+    return { snippets, links };
+  }
+
+  /**
+   * Conversational Botanist ("Your Planty AI") grounded in real-time web research!
+   * Returns { text, sources } so chat bubbles display clickable verified web sources.
    */
   async function askBotanist(question, currentPlant, langName = 'English') {
+    const webCtx = await fetchLiveWebSnippets(question, currentPlant);
+    const liveData = currentPlant.liveResearch || null;
+
+    const liveFacts = [
+      ...webCtx.snippets,
+      liveData?.conservation ? `Conservation status: ${liveData.conservation}` : '',
+      liveData?.gbifCount ? `GBIF global records: ${liveData.gbifCount.toLocaleString()}` : '',
+      liveData?.topCountries?.length ? `Observed countries: ${liveData.topCountries.join(', ')}` : '',
+    ].filter(Boolean).join('\n');
+
     if (getGrokKey()) {
-      const prompt = `Current plant context: ${currentPlant.commonName} (${currentPlant.scientificName}), Health: ${currentPlant.healthScore}% (${currentPlant.conditionTitle}), Origin: ${currentPlant.origin}, Safety: ${currentPlant.safety?.title || 'Unknown'}.
+      const prompt = `Plant: ${currentPlant.commonName} (${currentPlant.scientificName}), Health: ${currentPlant.healthScore}% (${currentPlant.conditionTitle}), Origin: ${currentPlant.origin}, Safety: ${currentPlant.safety?.title || 'Unknown'}.
+LIVE INTERNET RESEARCH CONTEXT:
+${liveFacts || 'No extra snippets returned.'}
+
 User question: "${question}"
-Respond warmly and concisely in ${langName} (2–4 clear sentences suitable for spoken audio; do not use markdown or emojis).`;
+Answer concisely (2–4 clear sentences suitable for spoken audio, plain text without markdown) in ${langName} using the live research context when relevant.`;
       const { text: reply } = await callGrok(prompt, null, false);
-      if (reply) return reply;
+      if (reply) return { text: reply, sources: webCtx.links.length ? webCtx.links : (liveData?.sources?.slice(0, 2) || []) };
     }
 
     const q = question.toLowerCase();
+    let answer = '';
     if (q.includes('water') || q.includes('dry') || q.includes('yellow')) {
-      return `For ${currentPlant.commonName}, ${currentPlant.water} If foliage turns yellow, verify pot drainage and avoid standing water around the roots.`;
+      answer = `For ${currentPlant.commonName}, ${currentPlant.water} If foliage turns yellow, verify pot drainage and avoid standing water around the roots.`;
+    } else if (q.includes('sun') || q.includes('light')) {
+      answer = `${currentPlant.commonName} prefers ${currentPlant.light} Rotate the container weekly for even growth.`;
+    } else if (q.includes('safe') || q.includes('pet') || q.includes('cat') || q.includes('dog') || q.includes('toxic')) {
+      answer = `${currentPlant.safety.title}. ${currentPlant.safety.detail}`;
+    } else if (q.includes('origin') || q.includes('where') || q.includes('country') || q.includes('from')) {
+      const countries = liveData?.topCountries?.length ? ` Recent GBIF records include: ${liveData.topCountries.join(', ')}.` : '';
+      answer = `${currentPlant.commonName} (${currentPlant.scientificName}) originates from ${currentPlant.origin}.${countries}`;
+    } else if (q.includes('paper') || q.includes('research') || q.includes('study') || q.includes('news') || q.includes('latest')) {
+      if (liveData?.papers?.length) {
+        const p = liveData.papers[0];
+        answer = `Latest live OpenAlex research on ${currentPlant.commonName}: "${p.title}" (${p.year}, ${p.citations} citations). Check the Live Research tab for full links.`;
+      } else if (webCtx.snippets.length) {
+        answer = webCtx.snippets[0].replace(/^\[[^\]]+\]\s*/, '');
+      }
+    } else if (q.includes('rare') || q.includes('endangered') || q.includes('status') || q.includes('conservation')) {
+      answer = `Live conservation status for ${currentPlant.commonName}: ${liveData?.conservation || 'Not Listed'}. Global iNaturalist sightings: ${liveData?.inatCount?.toLocaleString() || 'N/A'}.`;
+    } else if (webCtx.snippets.length) {
+      answer = webCtx.snippets[0].replace(/^\[[^\]]+\]\s*/, '');
+    } else {
+      answer = `For ${currentPlant.commonName} at ${currentPlant.healthScore}% health, focus on: ${currentPlant.nurtureSteps[0]} Light: ${currentPlant.light}`;
     }
-    if (q.includes('sun') || q.includes('light')) {
-      return `${currentPlant.commonName} prefers ${currentPlant.light} Rotate the container weekly for even canopy growth.`;
-    }
-    if (q.includes('safe') || q.includes('pet') || q.includes('cat') || q.includes('dog') || q.includes('toxic')) {
-      return `${currentPlant.safety.title}. ${currentPlant.safety.detail}`;
-    }
-    if (q.includes('origin') || q.includes('where') || q.includes('from')) {
-      return `${currentPlant.commonName} (${currentPlant.scientificName}) originates from ${currentPlant.origin}.`;
-    }
-    return `For ${currentPlant.commonName} at ${currentPlant.healthScore}% health, prioritize this step: ${currentPlant.nurtureSteps[0]} Light guidance: ${currentPlant.light}`;
+
+    return {
+      text: answer,
+      sources: webCtx.links.length ? webCtx.links : (liveData?.sources?.slice(0, 2) || []),
+    };
   }
 
   window.FloraEngine = {
@@ -1115,6 +1290,7 @@ Respond warmly and concisely in ${langName} (2–4 clear sentences suitable for 
     classifyWithNeuralNet,
     getNeuralStatus: () => neuralStatus,
     fetchRealPlantImage,
+    researchPlantLive,
     diagnosePhoto,
     lookupAnyPlant,
     askBotanist,

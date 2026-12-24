@@ -3,6 +3,8 @@
 A fast, lightweight **2D** plant identification, real-photography, health diagnosis, care & safety guide, and multilingual talking AI web app and Android APK (`Your-Planty.apk`) — optimized for low-budget phones.
 
 ## Key Features
+- **Real-Time Internet Research Engine** (`plant-engine.js`, `app.js`): Runs live multi-source web research for every plant across **Wikipedia**, **GBIF** (full taxonomy, global record count, country distribution), **iNaturalist** (live sighting counts, conservation status, recent wild sightings), **OpenAlex** (peer-reviewed research papers & DOIs), and **Wikimedia Commons**. Grounds **Talking AI** chat answers in live web snippets with clickable sources.
+- **Always-Online Android APK**: Built via Capacitor 6 connected directly to `https://puls-cmd.github.io/Palash/` so future web updates go live in the app instantly without reinstalling, while retaining native Android camera, microphone, Text-to-Speech, and `CapacitorHttp` CORS bypass.
 - **Pure Lightweight 2D UI** (`index.html`, `styles.css`): Zero 3D/WebGL overhead, zero heavy blur effects, instant startup on budget Android phones, solid fixed top bar, high-temperature amber/obsidian theme, and Sora / Inter / IBM Plex Mono typography.
 - **Auto-Compressed Photo Vision AI** (`plant-engine.js`, `app.js`): Automatically resizes photos to `800px` JPEG (~60–140 KB) before AI analysis, strips reasoning `<think>` tags, extracts JSON robustly, and rescues plain-text replies. Auto-detects:
   - **OpenRouter Free Vision** (`sk-or-...` → `openrouter/free`, `nvidia/nemotron-3.5-super-vl:free`, `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`)
