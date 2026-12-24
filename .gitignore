@@ -1,0 +1,9 @@
+# Protect private API keys from ever being committed to public GitHub!
+.env
+python-app/.env
+*.local
+__pycache__/
+*.pyc
+node_modules/
+android/
+www/

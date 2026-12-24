@@ -1,6 +1,8 @@
 # Your Planty
 
-A fast, lightweight **2D** plant identification, real-photography, health diagnosis, care & safety guide, and multilingual talking AI web app and Android APK (`Your-Planty.apk`) — optimized for low-budget phones.
+> **Android APK Download:** **[`Your-Planty.apk` (direct file in repo)](./Your-Planty.apk)** | **[GitHub Releases](../../releases/tag/v1.0-apk)** | **[Live Web App](https://puls-cmd.github.io/Palash/)**
+
+A fast, lightweight **2D** plant identification, real-photography, health diagnosis, care & safety guide, and multilingual talking AI web app, Python server (`python-app/`), and Android APK (`Your-Planty.apk`) — optimized for low-budget phones.
 
 ## Key Features
 - **Real-Time Internet Research Engine** (`plant-engine.js`, `app.js`): Runs live multi-source web research for every plant across **Wikipedia**, **GBIF** (full taxonomy, global record count, country distribution), **iNaturalist** (live sighting counts, conservation status, recent wild sightings), **OpenAlex** (peer-reviewed research papers & DOIs), and **Wikimedia Commons**. Grounds **Talking AI** chat answers in live web snippets with clickable sources.
