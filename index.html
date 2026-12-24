@@ -113,6 +113,13 @@
           </button>
         </div>
 
+        <button id="scanner-lens-btn" class="btn-lens-nokey full-w" type="button" title="Identify plant with Google Lens — zero API key needed">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span>Google Lens Scan (No Key)</span>
+        </button>
+
         <p id="scan-status-note" class="scan-status-note hidden"></p>
       </div>
 
@@ -176,9 +183,12 @@
       <div id="api-alert-card" class="card max-card alert-banner hidden">
         <div class="alert-banner-text">
           <strong id="api-alert-title">Free Gemini API Key Needed for Photo Recognition</strong>
-          <p id="api-alert-detail">Tap Settings and paste your free Google Gemini (AQ... or AIza...) key from aistudio.google.com/api-keys.</p>
+          <p id="api-alert-detail">Tap Settings and paste your free Google Gemini (AQ... or AIza...) key from aistudio.google.com/api-keys — or use Google Lens with no key.</p>
         </div>
-        <button id="alert-open-settings-btn" class="btn-solid-amber">Open Settings</button>
+        <div class="alert-actions">
+          <button id="alert-lens-btn" class="btn-lens-nokey" type="button">Google Lens (No Key)</button>
+          <button id="alert-open-settings-btn" class="btn-solid-amber">Open Settings</button>
+        </div>
       </div>
 
       <!-- Clean Tabs Bar -->
@@ -289,7 +299,8 @@
           <div class="google-quick-actions google-tab-actions" style="margin-top:10px;">
             <a id="res-google-web-btn" class="source-link-chip" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Open on google.com</a>
             <a id="res-google-img-btn" class="source-link-chip" href="https://www.google.com/search?tbm=isch&amp;q=Red+Rose+flower+plant" target="_blank" rel="noopener">More on Google Images</a>
-            <a id="res-google-lens-btn" class="source-link-chip" href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens</a>
+            <button id="res-lens-trigger-btn" class="source-link-chip btn-chip-btn" type="button">Google Lens (No Key)</button>
+            <a id="res-google-lens-btn" class="hidden" href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens</a>
           </div>
         </div>
 
@@ -420,9 +431,12 @@
           Frame the leaf or flower clearly in bright light
         </div>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer modal-footer-stack">
         <button id="capture-photo-btn" class="btn-primary-warm full-w lg-btn" data-i18n="captureBtn">
           Capture &amp; Identify Plant
+        </button>
+        <button id="capture-lens-btn" class="btn-lens-nokey full-w" type="button">
+          Capture &amp; Open in Google Lens (No Key)
         </button>
       </div>
     </div>
@@ -502,6 +516,45 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Zero-Key Google Lens Modal (Official Share / Lens Handoff + Instant Return Lookup) -->
+  <div id="lens-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Google Lens — No API Key Needed</h3>
+          <p class="camera-sub">Official free visual lookup on Android &amp; web</p>
+        </div>
+        <button id="close-lens-btn" class="btn-mini danger">Close</button>
+      </div>
+
+      <div id="lens-preview-box" class="lens-preview-box hidden">
+        <img id="lens-preview-img" alt="Photo ready for Google Lens" />
+      </div>
+
+      <p id="lens-status-text" class="lens-status-text">
+        Take or upload a plant photo to send directly to Google Lens with zero API key.
+      </p>
+
+      <div class="lens-actions-grid">
+        <button id="lens-share-btn" class="btn-primary-warm" type="button">Send Photo to Google Lens</button>
+        <a id="lens-open-web-link" class="btn-accent-warm lens-link-btn" href="https://lens.google.com/" target="_blank" rel="noopener">Open lens.google.com</a>
+        <button id="lens-take-photo-btn" class="btn-outline" type="button">Take Photo</button>
+        <button id="lens-upload-photo-btn" class="btn-outline" type="button">Upload Photo</button>
+        <a id="lens-download-link" class="btn-mini lens-link-btn hidden" download="your-planty-lens.jpg">Save Photo</a>
+      </div>
+
+      <div class="settings-divider" style="margin-top:14px;"></div>
+      <label class="settings-label" for="lens-result-input">Got the plant name from Google Lens? Load full report here:</label>
+      <div class="chat-input-row">
+        <input type="text" id="lens-result-input" placeholder="Paste name (e.g. Hibiscus, Kadupul, Monstera)..." autocomplete="off" />
+        <button id="lens-lookup-btn" class="btn-solid-amber" type="button">Load</button>
+      </div>
+      <p class="lens-footnote">
+        Note: Google blocks embedding lens.google.com inside third-party frames and does not offer a free no-key Lens API, so Your Planty uses the official Share / Lens handoff with instant return lookup.
+      </p>
     </div>
   </div>
 

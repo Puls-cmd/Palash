@@ -47,7 +47,7 @@ jobs:
       - name: Initialize Capacitor 6 Android project with native Voice plugins
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/text-to-speech@^5.0.0 @capacitor-community/speech-recognition@6.0.1
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/text-to-speech@^5.0.0 @capacitor-community/speech-recognition@6.0.1 @capacitor/share@6 @capacitor/filesystem@6
           node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.palash.yourplanty", appName: "Your Planty", webDir: "www", server: { url: "https://puls-cmd.github.io/Palash/", cleartext: false, allowNavigation: ["puls-cmd.github.io"], androidScheme: "https" } }, null, 2))'
           npx cap add android
           npx cap sync android
@@ -81,6 +81,8 @@ jobs:
                   "        <intent>\n"
                   "            <action android:name=\"android.speech.RecognitionService\" />\n"
                   "        </intent>\n"
+                  "        <package android:name=\"com.google.ar.lens\" />\n"
+                  "        <package android:name=\"com.google.android.googlequicksearchbox\" />\n"
                   "    </queries>\n\n"
               )
               xml = xml.replace("<application", queries_block + "    <application", 1)

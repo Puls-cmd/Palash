@@ -73,6 +73,15 @@
   const lightboxCaption = document.getElementById('lightbox-caption');
   const lightboxUseBtn = document.getElementById('lightbox-use-btn');
   let activeLightboxPhoto = null;
+
+  const lensModal = document.getElementById('lens-modal');
+  const lensPreviewBox = document.getElementById('lens-preview-box');
+  const lensPreviewImg = document.getElementById('lens-preview-img');
+  const lensStatusText = document.getElementById('lens-status-text');
+  const lensShareBtn = document.getElementById('lens-share-btn');
+  const lensDownloadLink = document.getElementById('lens-download-link');
+  const lensResultInput = document.getElementById('lens-result-input');
+  let pendingLensAfterUpload = false;
   const resGbifCount = document.getElementById('res-gbif-count');
   const resInatCount = document.getElementById('res-inat-count');
   const resConservation = document.getElementById('res-conservation');
@@ -619,10 +628,158 @@
       uploadPrompt.classList.add('hidden');
       previewWrap.classList.remove('hidden');
       analyzeBtn.disabled = false;
-      scanStatusNote.textContent = 'Ready — tap Identify Plant.';
+      scanStatusNote.textContent = 'Ready — tap Identify Plant or Google Lens (No Key).';
+      if (pendingLensAfterUpload) {
+        pendingLensAfterUpload = false;
+        launchGoogleLens(compressed);
+      }
     };
     reader.readAsDataURL(file);
   }
+
+  // Zero-API-Key Google Lens Handoff (Native Android Share Sheet in APK -> Web Share -> Clipboard/Web)
+  function dataUrlToBlob(dataUrl) {
+    const [meta, b64] = dataUrl.split(',');
+    const mime = meta?.match(/:(.*?);/)?.[1] || 'image/jpeg';
+    const bin = atob(b64 || '');
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  function refreshLensModalPreview(dataUrl) {
+    if (dataUrl) {
+      lensPreviewImg.src = dataUrl;
+      lensPreviewBox.classList.remove('hidden');
+      lensDownloadLink.href = dataUrl;
+      lensDownloadLink.classList.remove('hidden');
+      lensShareBtn.disabled = false;
+    } else {
+      lensPreviewImg.removeAttribute('src');
+      lensPreviewBox.classList.add('hidden');
+      lensDownloadLink.classList.add('hidden');
+    }
+  }
+
+  async function tryCopyImageToClipboard(dataUrl) {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth || img.width || 640;
+      c.height = img.naturalHeight || img.height || 480;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const pngBlob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+      if (!pngBlob) return false;
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function launchGoogleLens(photoDataUrl = null) {
+    const activePhoto = photoDataUrl || uploadedImageDataUrl || (currentPlant?.uploadedPhoto || null);
+    refreshLensModalPreview(activePhoto);
+    lensModal.classList.remove('hidden');
+
+    if (!activePhoto) {
+      lensStatusText.textContent = 'Take or upload a plant photo below — then Your Planty will send it straight to Google Lens (zero API key needed).';
+      return;
+    }
+
+    // 1. Inside Your-Planty.apk: save JPEG to cache and launch native Android Share Sheet (includes Google Lens!)
+    const cap = window.Capacitor;
+    const fsPlugin = cap?.isNativePlatform?.() ? cap.Plugins?.Filesystem : null;
+    const sharePlugin = cap?.isNativePlatform?.() ? cap.Plugins?.Share : null;
+    if (fsPlugin && sharePlugin) {
+      try {
+        lensStatusText.textContent = 'Opening Android Share Sheet — tap "Google Lens" or "Search image with Lens".';
+        const base64Only = activePhoto.includes(',') ? activePhoto.split(',')[1] : activePhoto;
+        const fileName = `planty-lens-${Date.now()}.jpg`;
+        const writeRes = await fsPlugin.writeFile({
+          path: fileName,
+          data: base64Only,
+          directory: 'CACHE',
+        });
+        await sharePlugin.share({
+          title: 'Scan plant with Google Lens',
+          text: 'Select Google Lens to identify this plant (no API key needed).',
+          files: [writeRes.uri],
+          dialogTitle: 'Open photo in Google Lens',
+        });
+        lensStatusText.textContent = 'Back from Google Lens? Paste the plant name below to load the full care report & Talking AI.';
+        return;
+      } catch (err) {
+        if (String(err?.message || '').toLowerCase().includes('cancel')) {
+          lensStatusText.textContent = 'Share canceled. Tap "Send Photo to Google Lens" to try again.';
+          return;
+        }
+      }
+    }
+
+    // 2. Mobile browsers supporting Web Share API with files
+    if (navigator.share && navigator.canShare) {
+      try {
+        const blob = dataUrlToBlob(activePhoto);
+        const file = new File([blob], 'planty-lens-scan.jpg', { type: blob.type || 'image/jpeg' });
+        if (navigator.canShare({ files: [file] })) {
+          lensStatusText.textContent = 'Opening Share Sheet — pick "Google Lens" or "Search image with Lens".';
+          await navigator.share({
+            files: [file],
+            title: 'Scan plant with Google Lens',
+            text: 'Identify this plant with Google Lens.',
+          });
+          lensStatusText.textContent = 'Back from Google Lens? Paste the plant name below to load full plant details & care.';
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          lensStatusText.textContent = 'Share canceled. Tap "Send Photo to Google Lens" anytime or open lens.google.com.';
+          return;
+        }
+      }
+    }
+
+    // 3. Desktop / fallback browsers: copy image to clipboard for instant Ctrl+V inside Google Lens
+    const copied = await tryCopyImageToClipboard(activePhoto);
+    lensStatusText.textContent = copied
+      ? 'Photo copied to clipboard. Tap "Open lens.google.com", press Ctrl+V (paste), then paste the plant name below.'
+      : 'Tap "Save Photo", open lens.google.com and upload it — then paste the plant name below for the full report.';
+  }
+
+  document.getElementById('scanner-lens-btn')?.addEventListener('click', () => launchGoogleLens());
+  document.getElementById('alert-lens-btn')?.addEventListener('click', () => launchGoogleLens());
+  document.getElementById('res-lens-trigger-btn')?.addEventListener('click', () => launchGoogleLens());
+  document.getElementById('lens-share-btn')?.addEventListener('click', () => launchGoogleLens());
+  document.getElementById('close-lens-btn')?.addEventListener('click', () => lensModal.classList.add('hidden'));
+  lensModal?.addEventListener('click', (e) => {
+    if (e.target === lensModal) lensModal.classList.add('hidden');
+  });
+  document.getElementById('lens-take-photo-btn')?.addEventListener('click', () => {
+    lensModal.classList.add('hidden');
+    openCamera();
+  });
+  document.getElementById('lens-upload-photo-btn')?.addEventListener('click', () => {
+    pendingLensAfterUpload = true;
+    fileInput.click();
+  });
+  async function loadLensNamedPlant() {
+    const q = (lensResultInput?.value || '').trim();
+    if (!q) return;
+    lensModal.classList.add('hidden');
+    globalSearchInput.value = q;
+    await lookupAndDisplay(q);
+  }
+  document.getElementById('lens-lookup-btn')?.addEventListener('click', loadLensNamedPlant);
+  lensResultInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadLensNamedPlant();
+  });
 
   dropzone.addEventListener('click', (e) => {
     if (e.target.closest('button')) return;
@@ -730,7 +887,7 @@
     startCameraStream();
   });
 
-  document.getElementById('capture-photo-btn').addEventListener('click', () => {
+  function captureCurrentCameraFrame() {
     const srcW = cameraVideo.videoWidth || 640;
     const srcH = cameraVideo.videoHeight || 480;
     const scale = Math.min(1, 800 / Math.max(srcW, srcH));
@@ -746,7 +903,17 @@
     previewWrap.classList.remove('hidden');
     analyzeBtn.disabled = false;
     stopCamera();
+    return uploadedImageDataUrl;
+  }
+
+  document.getElementById('capture-photo-btn').addEventListener('click', () => {
+    captureCurrentCameraFrame();
     runPhotoDiagnosis();
+  });
+
+  document.getElementById('capture-lens-btn')?.addEventListener('click', () => {
+    const snap = captureCurrentCameraFrame();
+    launchGoogleLens(snap);
   });
 
   // 8. Global Plant Search
