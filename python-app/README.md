@@ -12,4 +12,4 @@ python app.py
 Then open **`http://localhost:5000/`**.
 
 ## Deploy Online (Free)
-This repo includes `render.yaml`, `Dockerfile`, and `Procfile` — connect **`Puls-cmd/Palash`** to **Render.com** or **Railway.app** to launch your live Python server URL in 1 minute. Paste that URL into **Optional Proxy URL** or open the server URL directly!
+This repo includes `render.yaml`, `Dockerfile`, and `Procfile` — connect **`Puls-cmd/Your-Planty`** to **Render.com** or **Railway.app** to launch your live Python server URL in 1 minute. Paste that URL into **Optional Proxy URL** or open the server URL directly!

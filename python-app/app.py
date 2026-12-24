@@ -53,7 +53,7 @@ app = Flask(__name__, static_folder=None)
 CORS(app)
 
 HTTP_TIMEOUT = 8
-USER_AGENT = "YourPlantyPython/2.0 (Botanical Research App; +https://github.com/Puls-cmd/Palash)"
+USER_AGENT = "YourPlantyPython/2.0 (Botanical Research App; +https://github.com/Puls-cmd/Your-Planty)"
 ALLOWED_IMAGE_HOSTS = {
     "upload.wikimedia.org",
     "commons.wikimedia.org",
@@ -497,7 +497,7 @@ def call_ai_provider(
     )
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     if is_openrouter:
-        headers["HTTP-Referer"] = "https://puls-cmd.github.io/Palash/"
+        headers["HTTP-Referer"] = "https://puls-cmd.github.io/Your-Planty/"
         headers["X-Title"] = "Your Planty Python"
 
     last_err = f"{'OpenRouter' if is_openrouter else 'Grok'} request failed"

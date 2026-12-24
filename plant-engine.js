@@ -1074,7 +1074,7 @@
       'Authorization': `Bearer ${key}`,
     };
     if (isOpenRouter) {
-      headers['HTTP-Referer'] = 'https://puls-cmd.github.io/Palash/';
+      headers['HTTP-Referer'] = 'https://puls-cmd.github.io/Your-Planty/';
       headers['X-Title'] = 'Your Planty';
     }
 
