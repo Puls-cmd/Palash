@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: your-planty-python
+    runtime: docker
+    dockerfilePath: ./python-app/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: PORT
+        value: 5000

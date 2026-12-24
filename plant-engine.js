@@ -206,6 +206,103 @@
     }
   ];
 
+  // Common, rare & regional flower/plant alias map (solves flower search & disambiguation bugs!)
+  const FLOWER_ALIASES = {
+    'rose': 'Rosa',
+    'red rose': 'Rosa chinensis',
+    'china rose': 'Hibiscus rosa-sinensis',
+    'desert rose': 'Adenium obesum',
+    'moss rose': 'Portulaca grandiflora',
+    'hibiscus': 'Hibiscus rosa-sinensis',
+    'gudhal': 'Hibiscus rosa-sinensis',
+    'jaswand': 'Hibiscus rosa-sinensis',
+    'lotus': 'Nelumbo nucifera',
+    'sacred lotus': 'Nelumbo nucifera',
+    'kamal': 'Nelumbo nucifera',
+    'blue lotus': 'Nymphaea caerulea',
+    'water lily': 'Nymphaea',
+    'jasmine': 'Jasminum sambac',
+    'mogra': 'Jasminum sambac',
+    'chameli': 'Jasminum grandiflorum',
+    'marigold': 'Tagetes erecta',
+    'genda': 'Tagetes erecta',
+    'champa': 'Plumeria',
+    'frangipani': 'Plumeria',
+    'parijat': 'Nyctanthes arbor-tristis',
+    'night jasmine': 'Nyctanthes arbor-tristis',
+    'harsingar': 'Nyctanthes arbor-tristis',
+    'raat ki rani': 'Cestrum nocturnum',
+    'aparajita': 'Clitoria ternatea',
+    'butterfly pea': 'Clitoria ternatea',
+    'brahma kamal': 'Saussurea obvallata',
+    'kadupul': 'Epiphyllum oxypetalum',
+    'queen of the night': 'Epiphyllum oxypetalum',
+    'sadabahar': 'Catharanthus roseus',
+    'periwinkle': 'Catharanthus roseus',
+    'kaner': 'Nerium oleander',
+    'oleander': 'Nerium oleander',
+    'nilakurinji': 'Strobilanthes kunthiana',
+    'tulsi': 'Ocimum tenuiflorum',
+    'holy basil': 'Ocimum tenuiflorum',
+    'neem': 'Azadirachta indica',
+    'sunflower': 'Helianthus annuus',
+    'surajmukhi': 'Helianthus annuus',
+    'tulip': 'Tulipa',
+    'orchid': 'Orchidaceae',
+    'lily': 'Lilium',
+    'peace lily': 'Spathiphyllum wallisii',
+    'lavender': 'Lavandula',
+    'daffodil': 'Narcissus',
+    'daisy': 'Bellis perennis',
+    'dahlia': 'Dahlia',
+    'chrysanthemum': 'Chrysanthemum',
+    'bougainvillea': 'Bougainvillea',
+    'hydrangea': 'Hydrangea',
+    'peony': 'Paeonia',
+    'poppy': 'Papaver',
+    'petunia': 'Petunia',
+    'zinnia': 'Zinnia',
+    'corpse flower': 'Amorphophallus titanum',
+    'ghost orchid': 'Dendrophylax lindenii',
+    'money plant': 'Epipremnum aureum',
+    'gulmohar': 'Delonix regia',
+    'amaltas': 'Cassia fistula',
+    'palash': 'Butea monosperma',
+    'ashoka': 'Saraca asoca',
+    'banyan': 'Ficus benghalensis',
+    'peepal': 'Ficus religiosa',
+  };
+
+  function resolveFlowerAlias(rawQuery) {
+    const q = (rawQuery || '').trim();
+    const low = q.toLowerCase();
+    if (FLOWER_ALIASES[low]) return FLOWER_ALIASES[low];
+    const sorted = Object.keys(FLOWER_ALIASES).sort((a, b) => b.length - a.length);
+    for (const alias of sorted) {
+      if (alias.length >= 4 && new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(low)) {
+        return FLOWER_ALIASES[alias];
+      }
+    }
+    return q;
+  }
+
+  // Detect if we are being served directly by our Python Flask backend (/api/research)
+  let pythonBackendAvailable = null;
+  async function checkPythonBackend() {
+    if (pythonBackendAvailable !== null) return pythonBackendAvailable;
+    if (!location.protocol.startsWith('http')) { pythonBackendAvailable = false; return false; }
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 1200);
+      const res = await fetch('/api/health', { signal: ctrl.signal });
+      clearTimeout(t);
+      pythonBackendAvailable = res.ok;
+    } catch {
+      pythonBackendAvailable = false;
+    }
+    return pythonBackendAvailable;
+  }
+
   // Runtime Caches
   const imageCache = new Map();
   let neuralModel = null;
@@ -703,7 +800,7 @@
     const proxyUrl = getApiProxyUrl();
     const nativeHttp = getNativeHttp();
 
-    // 1. Google Gemini (Free AIza... key)
+    // 1. Google Gemini (Free AIza... key) WITH Official Google Search Grounding!
     if (provider === 'gemini') {
       const parts = [{ text: prompt }];
       if (imageDataUrl) {
@@ -714,25 +811,33 @@
       const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
       let lastErr = 'Gemini API request failed';
       for (const model of models) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-        const generationConfig = { temperature: 0.25 };
-        if (expectJson) generationConfig.responseMimeType = 'application/json';
-        try {
-          const { ok, status, json } = await postJsonSmart(url, { 'Content-Type': 'application/json' }, {
-            contents: [{ parts }],
-            generationConfig,
-          });
-          if (!ok) {
-            lastErr = json?.error?.message || `HTTP ${status}`;
-            continue;
+        for (const useSearch of [true, false]) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+          const generationConfig = { temperature: 0.25 };
+          if (expectJson && !useSearch) generationConfig.responseMimeType = 'application/json';
+          const payload = { contents: [{ parts }], generationConfig };
+          if (useSearch) payload.tools = [{ google_search: {} }];
+          try {
+            const { ok, status, json } = await postJsonSmart(url, { 'Content-Type': 'application/json' }, payload);
+            if (!ok) {
+              lastErr = json?.error?.message || `HTTP ${status}`;
+              if (useSearch && status === 400) continue;
+              break;
+            }
+            const cand = json?.candidates?.[0];
+            const text = (cand?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+            const groundingLinks = (cand?.groundingMetadata?.groundingChunks || [])
+              .slice(0, 4)
+              .map((c) => c?.web)
+              .filter((w) => w?.uri)
+              .map((w) => ({ label: w.title || 'Google Source', url: w.uri }));
+            if (text) return { text, error: null, model: `Gemini (${model})${groundingLinks.length ? ' + Google Search' : ''}`, groundingLinks };
+          } catch (err) {
+            lastErr = !nativeHttp
+              ? 'Browser blocked Gemini CORS. Use the Python server (run-python.bat) or Your-Planty.apk.'
+              : (err.message || 'Network error calling Gemini API');
+            break;
           }
-          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text) return { text, error: null, model: `Gemini (${model})` };
-        } catch (err) {
-          lastErr = !nativeHttp
-            ? 'Browser blocked Gemini CORS. Use Your-Planty.apk on Android.'
-            : (err.message || 'Network error calling Gemini API');
-          break;
         }
       }
       return { text: null, error: lastErr };
@@ -815,6 +920,27 @@
   async function diagnosePhoto(imageDataUrl, langName = 'English', filenameHint = '') {
     let aiErrorReason = null;
     const compactDataUrl = await compressImageForAI(imageDataUrl, 800, 0.78);
+
+    // If served by our Python Flask backend, use zero-CORS server-side Pillow + Google-grounded AI!
+    if (await checkPythonBackend()) {
+      try {
+        const pyRes = await fetch('/api/identify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image: compactDataUrl,
+            lang: langName,
+            apiKey: getGrokKey(),
+            grokModel: getGrokModel(),
+          }),
+        });
+        if (pyRes.ok) {
+          const data = await pyRes.json();
+          if (data && data.commonName) return data;
+        }
+      } catch { /* fall through to client-side path */ }
+    }
+
     const metrics = await analyzeImagePixels(compactDataUrl);
 
     if (getGrokKey()) {
@@ -947,15 +1073,29 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
   }
 
   /**
-   * Look up ANY plant on Earth by name (Grok -> Local DB -> Wikipedia + iNaturalist + GBIF)
+   * Look up ANY plant or flower on Earth by name (Python Backend -> Alias Resolver -> AI -> Wikipedia/Wikidata/iNaturalist/GBIF)
    */
   async function lookupAnyPlant(query, langName = 'English', skipGrok = false) {
     const q = (query || '').trim();
     if (!q) return null;
 
+    // 0. If served by our Python Flask backend, use server-side multi-source flower research!
+    if (!skipGrok && await checkPythonBackend()) {
+      try {
+        const pyRes = await fetch(`/api/research?q=${encodeURIComponent(q)}`);
+        if (pyRes.ok) {
+          const data = await pyRes.json();
+          if (data && data.commonName) return data;
+        }
+      } catch { /* fall through to direct browser APIs */ }
+    }
+
+    // 1. Resolve regional/common flower names (e.g. "gudhal" -> "Hibiscus rosa-sinensis", "kadupul" -> "Epiphyllum oxypetalum")
+    const resolvedQ = resolveFlowerAlias(q);
+
     if (!skipGrok && getGrokKey()) {
-      const prompt = `Provide complete botanical knowledge for the plant "${q}" in ${langName}.
-Respond ONLY with valid JSON (no markdown fences) with keys:
+      const prompt = `Search your botanical knowledge (and Google Search if available) for the plant or flower "${q}" (possible latin: "${resolvedQ}").
+Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
 {
   "commonName": "string",
   "scientificName": "Latin binomial name",
@@ -984,20 +1124,22 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
       }
     }
 
+    // Only match hardcoded SPECIMENS on exact name match (fixes "rose"/"red"/"lily" hijacking searches!)
     const local = SPECIMENS.find(
-      (s) => s.commonName.toLowerCase().includes(q.toLowerCase()) || s.scientificName.toLowerCase().includes(q.toLowerCase())
+      (s) => s.commonName.toLowerCase() === q.toLowerCase() || s.scientificName.toLowerCase() === q.toLowerCase() || s.scientificName.toLowerCase() === resolvedQ.toLowerCase()
     );
-    if (local) return { ...local };
+    if (local) return { ...local, rawQuery: q };
 
     let wikiData = null;
     let gbifData = null;
     let inatTaxon = null;
 
-    const [wdRaw, wsRaw, gbifRaw, inatRaw] = await Promise.all([
-      safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`),
-      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' plant')}&gsrlimit=2&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
-      safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(q)}&kingdom=Plantae`),
-      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&iconic_taxa=Plantae&per_page=2&is_active=true`)
+    const [wdRaw, wsRaw, wikidataRaw, gbifRaw, inatRaw] = await Promise.all([
+      safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(resolvedQ)}`),
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' flower plant')}&gsrlimit=4&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
+      safeFetchJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=en&limit=2&format=json&origin=*`),
+      safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(resolvedQ)}&kingdom=Plantae`),
+      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(resolvedQ)}&iconic_taxa=Plantae&per_page=3&is_active=true`)
     ]);
     if (wdRaw && wdRaw.type !== 'disambiguation') wikiData = wdRaw;
     if (!wikiData && wsRaw) {
@@ -1014,10 +1156,11 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
     if (gbifRaw) gbifData = gbifRaw;
     if (inatRaw) inatTaxon = inatRaw?.results?.[0] || null;
 
-    const rawSci = gbifData?.canonicalName || inatTaxon?.name || stripBotanicalAuthor(gbifData?.scientificName) || wikiData?.title || q;
+    const rawSci = gbifData?.canonicalName || inatTaxon?.name || stripBotanicalAuthor(gbifData?.scientificName) || wikiData?.title || resolvedQ;
     const sciName = stripBotanicalAuthor(rawSci) || rawSci;
     const family = gbifData?.family || inatTaxon?.iconic_taxon_name || 'Plantae';
-    const desc = wikiData?.extract || `${q} (${sciName}) is a plant species cataloged in global botanical registries.`;
+    const wdDesc = wikidataRaw?.search?.[0]?.description || '';
+    const desc = wikiData?.extract || wdDesc || `${q} (${sciName}) is a plant species cataloged in global botanical registries.`;
     const lowerDesc = desc.toLowerCase();
 
     let archetype = 'tropical';
@@ -1083,11 +1226,12 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
   const liveResearchCache = new Map();
 
   async function researchPlantLive(plant, forceRefresh = false) {
-    const cleanSci = stripBotanicalAuthor(plant?.scientificName || '');
+    const rawSci = stripBotanicalAuthor(plant?.scientificName || '');
     const common = (plant?.commonName || '').trim();
-    const query = cleanSci && !/api key|error|local scan|broadleaf|flowering|succulent/i.test(cleanSci)
-      ? cleanSci
-      : common;
+    const candidate = rawSci && !/api key|error|local scan|broadleaf|flowering|succulent/i.test(rawSci)
+      ? rawSci
+      : (plant?.rawQuery || common);
+    const query = resolveFlowerAlias(candidate);
 
     if (!query || query.length < 2) return null;
     const cacheKey = query.toLowerCase();
@@ -1154,7 +1298,10 @@ Respond ONLY with valid JSON (no markdown fences) with keys:
       ? inatTaxon.conservation_status.status_name.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())
       : (inatTaxon?.threatened ? 'Threatened' : 'Not Listed / Common');
 
+    const cleanSci = query;
     const sources = [
+      { label: 'Google Search', url: `https://www.google.com/search?q=${encodeURIComponent(query + ' flower plant care')}` },
+      { label: 'Google Images', url: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query + ' flower plant')}` },
       { label: 'Wikipedia', url: wikiUrl },
       { label: 'iNaturalist', url: inatId ? `https://www.inaturalist.org/taxa/${inatId}` : `https://www.inaturalist.org/search?q=${encodeURIComponent(query)}` },
       { label: 'GBIF Database', url: taxonKey ? `https://www.gbif.org/species/${taxonKey}` : `https://www.gbif.org/species/search?q=${encodeURIComponent(query)}` },
@@ -1239,8 +1386,8 @@ ${liveFacts || 'No extra snippets returned.'}
 
 User question: "${question}"
 Answer concisely (2–4 clear sentences suitable for spoken audio, plain text without markdown) in ${langName} using the live research context when relevant.`;
-      const { text: reply } = await callGrok(prompt, null, false);
-      if (reply) return { text: reply, sources: webCtx.links.length ? webCtx.links : (liveData?.sources?.slice(0, 2) || []) };
+      const { text: reply, groundingLinks } = await callGrok(prompt, null, false);
+      if (reply) return { text: reply, sources: (groundingLinks && groundingLinks.length) ? groundingLinks : (webCtx.links.length ? webCtx.links : (liveData?.sources?.slice(0, 2) || [])) };
     }
 
     const q = question.toLowerCase();

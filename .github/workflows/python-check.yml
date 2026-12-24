@@ -1,0 +1,51 @@
+name: Verify Python App
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'python-app/**'
+      - '.github/workflows/python-check.yml'
+  workflow_dispatch:
+
+jobs:
+  check-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: pip install -r python-app/requirements.txt
+
+      - name: Compile check and smoke test Flask routes
+        run: |
+          python -m py_compile python-app/app.py
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "python-app")
+          import app as planty_app
+          client = planty_app.app.test_client()
+
+          r = client.get("/api/health")
+          assert r.status_code == 200, f"health failed: {r.status_code}"
+          info = r.get_json()
+          print("Health OK:", info)
+          assert info["aliasesCount"] >= 40
+
+          # Verify flower alias resolution fixes regional & common flower names
+          assert planty_app.resolve_plant_query("gudhal")[0] == "Hibiscus rosa-sinensis"
+          assert planty_app.resolve_plant_query("mogra")[0] == "Jasminum sambac"
+          assert planty_app.resolve_plant_query("kadupul")[0] == "Epiphyllum oxypetalum"
+          assert planty_app.resolve_plant_query("blue lotus")[0] == "Nymphaea caerulea"
+          assert planty_app.resolve_plant_query("lotus")[0] == "Nelumbo nucifera"
+          print("Flower alias tests PASSED!")
+
+          # Verify live JSON extractor handles <think> blocks & markdown fences
+          parsed = planty_app.extract_json_object('<think>reasoning...</think>\n```json\n{"commonName":"Hibiscus","scientificName":"Hibiscus rosa-sinensis"}\n```')
+          assert parsed and parsed["commonName"] == "Hibiscus"
+          print("JSON extractor test PASSED!")
+          PY

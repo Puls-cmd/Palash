@@ -13,6 +13,9 @@ A fast, lightweight **2D** plant identification, real-photography, health diagno
 - **7-Tier Real Plant Photography**: Fetches real photos for common, rare, and regional plants from Wikipedia REST, Wikipedia Fuzzy Search, iNaturalist `Plantae` Taxa, iNaturalist wild observations, GBIF occurrence images, and Wikimedia Commons bitmaps with full `onerror` cascading.
 - **42-Language Talking AI** (`i18n.js`, `voice-ai.js`): Native Android Text-to-Speech & Speech Recognition inside `Your-Planty.apk`, plus chunked Web Speech APIs in browsers.
 
+## Python Backend App (`python-app/`)
+Double-click **`python-app/run-python.bat`** (or `pip install -r python-app/requirements.txt && python python-app/app.py`) to run the zero-CORS Python Flask server at `http://localhost:5000/` with Pillow image compression, 50+ flower/regional aliases, official Google Search Grounding (with a free Gemini `AIza...` key), and live research endpoints (`/api/research`, `/api/identify`, `/api/ask`, `/api/image-proxy`). Includes `Dockerfile`, `render.yaml`, and `Procfile` for free cloud hosting.
+
 ## Download Android APK
 **[Releases → `Your-Planty.apk`](../../releases/tag/v1.0-apk)**
 
