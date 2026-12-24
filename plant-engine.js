@@ -3,12 +3,12 @@
  *
  * Search & Recognition Stack:
  * 1) Google Search Engine:
- *    - Official Google Search Grounding inside Gemini (AIza... -> tools: [{ google_search: {} }])
+ *    - Official Google Search Grounding inside Gemini (AQ... / AIza... -> tools: [{ google_search: {} }])
  *    - Official Google Programmable Search Engine / Custom Search JSON API (optional key + cx)
  *      for embedded Google Web results and Google Images photos
  *    - Direct 1-tap Google Web / Google Images / Google Lens links
  * 2) Vision AI (compressed max 800px JPEG for fast mobile scans):
- *    - Google Gemini Flash (primary, AIza... -> gemini-2.5-flash / 2.0-flash / 1.5-flash)
+ *    - Google Gemini Flash (primary, AQ... / AIza... -> gemini-2.5-flash / 2.0-flash / 1.5-flash)
  *    - OpenRouter Free Vision (optional, sk-or-...)
  *    - xAI Grok Vision (optional, xai-...)
  *    Uses native CapacitorHttp inside Your-Planty.apk to avoid WebView CORS blocks!
@@ -850,7 +850,7 @@
   function detectProvider(key = getGrokKey()) {
     const k = (key || '').trim();
     if (!k) return 'none';
-    if (k.startsWith('AIza')) return 'gemini';
+    if (k.startsWith('AQ') || k.startsWith('AIza')) return 'gemini';
     if (k.startsWith('sk-or-')) return 'openrouter';
     return 'grok';
   }
@@ -939,9 +939,9 @@
 
   /**
    * Multi-provider Vision AI (auto-detected by key prefix):
-   * - AIza...   -> Google Gemini Flash (free tier at aistudio.google.com/apikey)
-   * - sk-or-... -> OpenRouter Free Vision Router (openrouter/free at openrouter.ai/keys)
-   * - xai-...   -> xAI Grok Vision (console.x.ai)
+   * - AQ... / AIza... -> Google Gemini Flash (free tier at aistudio.google.com/api-keys)
+   * - sk-or-...       -> OpenRouter Free Vision Router (openrouter/free at openrouter.ai/keys)
+   * - xai-...         -> xAI Grok Vision (console.x.ai)
    * Uses native CapacitorHttp inside Your-Planty.apk to avoid WebView CORS blocks!
    */
   async function callGrok(prompt, imageDataUrl = null, expectJson = false) {
@@ -952,7 +952,7 @@
     const proxyUrl = getApiProxyUrl();
     const nativeHttp = getNativeHttp();
 
-    // 1. Google Gemini (Free AIza... key) WITH Official Google Search Grounding!
+    // 1. Google Gemini (Free AQ... / AIza... key) WITH Official Google Search Grounding!
     if (provider === 'gemini') {
       const parts = [{ text: prompt }];
       if (imageDataUrl) {
@@ -964,15 +964,22 @@
       let lastErr = 'Gemini API request failed';
       for (const model of models) {
         for (const useSearch of [true, false]) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
           const generationConfig = { temperature: 0.25 };
           if (expectJson && !useSearch) generationConfig.responseMimeType = 'application/json';
           const payload = { contents: [{ parts }], generationConfig };
           if (useSearch) payload.tools = [{ google_search: {} }];
           try {
-            const { ok, status, json } = await postJsonSmart(url, { 'Content-Type': 'application/json' }, payload);
+            const { ok, status, json } = await postJsonSmart(
+              url,
+              { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+              payload
+            );
             if (!ok) {
               lastErr = json?.error?.message || `HTTP ${status}`;
+              if (status === 401 && key.startsWith('AQ')) {
+                lastErr += ' (New AQ. keys can take ~60 seconds to activate — wait briefly and retry.)';
+              }
               if (useSearch && status === 400) continue;
               break;
             }
@@ -1067,7 +1074,7 @@
 
   async function testGrokConnection() {
     const key = getGrokKey();
-    if (!key) return { ok: false, message: 'Paste a free AIza... (Gemini), sk-or-... (OpenRouter), or xai-... (Grok) key first.' };
+    if (!key) return { ok: false, message: 'Paste a free AQ... / AIza... (Gemini), sk-or-... (OpenRouter), or xai-... (Grok) key first.' };
     const { text, error, model } = await callGrok('Reply with exactly: OK', null, false);
     if (text) return { ok: true, message: `Connected cleanly using ${model}.` };
     return { ok: false, message: error || 'Connection failed.' };
@@ -1207,14 +1214,14 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
       commonName: isFlowering ? 'Flowering Plant' : isLowGreen ? 'Succulent / Woody Plant' : 'Broadleaf Foliage Plant',
       scientificName: aiErrorReason ? `API Error: ${aiErrorReason}` : 'API Key Required for Exact Species Name',
       family: 'Fast 2D Health Scan',
-      origin: 'Open Settings to add a free Google Gemini (AIza...) key for exact species identification.',
+      origin: 'Open Settings to add a free Google Gemini (AQ... or AIza...) key for exact species identification.',
       healthScore: metrics.healthScore,
       conditionStatus,
       conditionTitle,
       conditionDetail,
       description: aiErrorReason
         ? `Could not reach Vision AI (${aiErrorReason}). Showing instant 2D pixel chlorophyll health analysis.`
-        : 'Your Planty measured chlorophyll health locally in milliseconds. For exact naming of any plant photo you capture, add a free Google Gemini (AIza...) key in Settings — or search any flower on Google using the bar above.',
+        : 'Your Planty measured chlorophyll health locally in milliseconds. For exact naming of any plant photo you capture, add a free Google Gemini (AQ... or AIza...) key in Settings — or search any flower on Google using the bar above.',
       safety: {
         safe: true,
         title: 'Species Unconfirmed — Handle Safely',
@@ -1225,7 +1232,7 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
       soil: 'Well-draining, aerated potting mix.',
       temp: '18°C–28°C with balanced ambient humidity.',
       nurtureSteps: [
-        'Tap Settings and paste a free Google Gemini (AIza...) key for Google-grounded naming, then tap Re-scan.',
+        'Tap Settings and paste a free Google Gemini (AQ... or AIza...) key for Google-grounded naming, then tap Re-scan.',
         'Or search the plant name above via Google Search and botanical registries.',
         'Check pot drainage holes and remove damaged or yellowing leaves.',
         'Retake photo in bright daylight with one leaf or flower filling the frame.'

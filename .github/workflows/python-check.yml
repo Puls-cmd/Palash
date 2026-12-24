@@ -48,4 +48,11 @@ jobs:
           parsed = planty_app.extract_json_object('<think>reasoning...</think>\n```json\n{"commonName":"Hibiscus","scientificName":"Hibiscus rosa-sinensis"}\n```')
           assert parsed and parsed["commonName"] == "Hibiscus"
           print("JSON extractor test PASSED!")
+
+          # Verify Google AI Studio AQ. and legacy AIza keys route to Gemini
+          assert planty_app.detect_provider("AQ.AbExampleKey") == "gemini"
+          assert planty_app.detect_provider("AIzaExampleKey") == "gemini"
+          assert planty_app.detect_provider("sk-or-v1-example") == "openrouter"
+          assert planty_app.detect_provider("xai-example") == "grok"
+          print("Provider detection tests PASSED!")
           PY

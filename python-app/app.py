@@ -7,7 +7,7 @@ A fast, lightweight Flask backend + 2D web app that:
      using a curated alias resolver + Wikipedia Opensearch + Wikidata multilingual search
      + iNaturalist Plantae + GBIF Plantae + Wikimedia Commons + OpenAlex papers.
   3. Identifies plant & flower photos server-side (ZERO browser CORS limits!) using:
-     - Google Gemini Flash with real-time Google Search Grounding (AIza...)
+     - Google Gemini Flash with real-time Google Search Grounding (AQ... / AIza...)
      - OpenRouter Free Vision Router (sk-or-...)
      - xAI Grok Vision (xai-...)
      - Official Google Custom Search JSON API (optional GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX)
@@ -307,7 +307,7 @@ def detect_provider(api_key: str) -> str:
     k = (api_key or "").strip()
     if not k:
         return "none"
-    if k.startswith("AIza"):
+    if k.startswith(("AQ", "AIza")):
         return "gemini"
     if k.startswith("sk-or-"):
         return "openrouter"
@@ -410,10 +410,17 @@ def call_ai_provider(
                 if enable_search:
                     payload["tools"] = [{"google_search": {}}]
                 try:
-                    r = SESSION.post(url, params={"key": api_key}, json=payload, timeout=22)
+                    r = SESSION.post(
+                        url,
+                        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                        json=payload,
+                        timeout=22,
+                    )
                     data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
                     if not r.ok:
                         last_err = (data.get("error") or {}).get("message") or f"HTTP {r.status_code}"
+                        if r.status_code == 401 and api_key.startswith("AQ"):
+                            last_err += " (New AQ. keys can take ~60 seconds to activate — wait briefly and retry.)"
                         if enable_search and r.status_code == 400:
                             continue
                         break
@@ -941,21 +948,21 @@ def api_identify() -> Response:
     return jsonify(
         {
             "commonName": "Flowering Plant" if is_flowering else ("Succulent / Woody Plant" if is_low_green else "Broadleaf Plant"),
-            "scientificName": f"API Error: {ai_err}" if ai_err else "Add Free Gemini (AIza...) or OpenRouter Key",
+            "scientificName": f"API Error: {ai_err}" if ai_err else "Add Free Gemini (AQ... / AIza...) or OpenRouter Key",
             "family": "Python Local Scan",
-            "origin": "Connect a free Google AI Studio key (AIza...) for Google Search-grounded photo recognition.",
+            "origin": "Connect a free Google AI Studio key (AQ... or AIza...) for Google Search-grounded photo recognition.",
             "healthScore": metrics["healthScore"],
             "conditionTitle": "Healthy Foliage" if metrics["healthScore"] >= 75 else ("Mild Stress" if metrics["healthScore"] >= 50 else "Moisture / Nutrient Stress"),
             "conditionStatus": "healthy" if metrics["healthScore"] >= 75 else ("warning" if metrics["healthScore"] >= 50 else "critical"),
             "conditionDetail": f"Python Pillow pixel analysis detected {round(metrics['greenRatio'] * 100)}% green foliage and {round(metrics['flowerRatio'] * 100)}% floral pigment.",
-            "description": ai_err or "Analyzed locally in Python. Add a free Gemini key (AIza...) in Settings for Google-grounded exact flower & plant naming.",
+            "description": ai_err or "Analyzed locally in Python. Add a free Gemini key (AQ... or AIza...) in Settings for Google-grounded exact flower & plant naming.",
             "safety": {"safe": True, "title": "Species Unconfirmed", "detail": "Verify exact species before placing near pets or children."},
             "water": "Water when top 1–2 inches of soil feel dry.",
             "light": "Bright indirect sunlight (4–6 hours daily).",
             "soil": "Well-draining potting mix.",
             "temp": "18°C–28°C ambient range.",
             "nurtureSteps": [
-                "Add a free Google Gemini (AIza...) key in Settings to enable official Google Search grounding.",
+                "Add a free Google Gemini (AQ... or AIza...) key in Settings to enable official Google Search grounding.",
                 "Or search any flower name in the top bar (works immediately with zero key!).",
                 "Use Google Lens for instant visual lookup on mobile.",
             ],

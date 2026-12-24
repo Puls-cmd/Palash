@@ -176,7 +176,7 @@
       <div id="api-alert-card" class="card max-card alert-banner hidden">
         <div class="alert-banner-text">
           <strong id="api-alert-title">Free Gemini API Key Needed for Photo Recognition</strong>
-          <p id="api-alert-detail">Tap Settings and paste your free Google Gemini (AIza...) key from aistudio.google.com/apikey.</p>
+          <p id="api-alert-detail">Tap Settings and paste your free Google Gemini (AQ... or AIza...) key from aistudio.google.com/api-keys.</p>
         </div>
         <button id="alert-open-settings-btn" class="btn-solid-amber">Open Settings</button>
       </div>
@@ -431,13 +431,13 @@
       <div class="settings-body">
         <p class="settings-desc">
           <strong>Primary Engine: Google Gemini Vision + Google Search Grounding</strong> (free, no card required).<br />
-          1. Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → click <strong>Create API key</strong>.<br />
-          2. Paste your <code>AIza...</code> key below (stored privately on your device only).<br />
+          1. Open <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">aistudio.google.com/api-keys</a> → click <strong>Create API key</strong>.<br />
+          2. Paste your <code>AQ...</code> (new auth key) or legacy <code>AIza...</code> key below (stored privately on your device only).<br />
           <small>Also auto-detects optional OpenRouter (<code>sk-or-...</code>) keys if pasted.</small>
         </p>
 
-        <label class="settings-label" for="api-key-input">Gemini API Key (AIza...)</label>
-        <input type="password" id="api-key-input" placeholder="AIzaSy... (Free Google Gemini Key)" autocomplete="off" />
+        <label class="settings-label" for="api-key-input">Gemini API Key (AQ... or AIza...)</label>
+        <input type="password" id="api-key-input" placeholder="AQ.Ab... or AIzaSy... (Free Google Gemini Key)" autocomplete="off" />
 
         <label class="settings-label" for="gemini-model-input">Gemini Vision Model</label>
         <select id="gemini-model-input">

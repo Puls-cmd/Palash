@@ -365,7 +365,7 @@
         apiAlertDetail.textContent = plant.apiErrorMessage;
       } else {
         apiAlertTitle.textContent = 'Add a Free Gemini Key for Exact Photo Naming';
-        apiAlertDetail.textContent = 'Open Settings and paste your free Google Gemini (AIza...) key from aistudio.google.com/apikey, then tap Re-scan.';
+        apiAlertDetail.textContent = 'Open Settings and paste your free Google Gemini (AQ... or AIza...) key from aistudio.google.com/api-keys, then tap Re-scan.';
       }
     } else {
       apiAlertCard.classList.add('hidden');
