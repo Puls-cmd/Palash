@@ -267,7 +267,57 @@
     'petunia': 'Petunia',
     'zinnia': 'Zinnia',
     'corpse flower': 'Amorphophallus titanum',
+    'titan arum': 'Amorphophallus titanum',
+    'rafflesia': 'Rafflesia arnoldii',
     'ghost orchid': 'Dendrophylax lindenii',
+    "middlemist's red": 'Camellia japonica',
+    'middlemist red': 'Camellia japonica',
+    'middlemists red': 'Camellia japonica',
+    "middlemist's camellia": 'Camellia japonica',
+    'middlemist camellia': 'Camellia japonica',
+    'middlemist': 'Camellia japonica',
+    'camellia': 'Camellia japonica',
+    'golden camellia': 'Camellia nitidissima',
+    'jade vine': 'Strongylodon macrobotrys',
+    'chocolate cosmos': 'Cosmos atrosanguineus',
+    'franklin tree': 'Franklinia alatamaha',
+    'gibraltar campion': 'Silene tomentosa',
+    "parrot's beak": 'Lotus berthelotii',
+    'parrots beak': 'Lotus berthelotii',
+    "koki'o": 'Kokia cookei',
+    "wood's cycad": 'Encephalartos woodii',
+    'welwitschia': 'Welwitschia mirabilis',
+    "dragon's blood tree": 'Dracaena cinnabari',
+    'black bat flower': 'Tacca chantrieri',
+    'monkey orchid': 'Dracula simia',
+    'bee orchid': 'Ophrys apifera',
+    'blue poppy': 'Meconopsis betonicifolia',
+    'himalayan blue poppy': 'Meconopsis betonicifolia',
+    'bleeding heart': 'Lamprocapnos spectabilis',
+    "rothschild's slipper orchid": 'Paphiopedilum rothschildianum',
+    "lady's slipper orchid": 'Cypripedium calceolus',
+    'fire lily': 'Gloriosa superba',
+    'flame lily': 'Gloriosa superba',
+    'bird of paradise': 'Strelitzia reginae',
+    'juliet rose': 'Rosa',
+    'rainbow eucalyptus': 'Eucalyptus deglupta',
+    'western underground orchid': 'Rhizanthella gardneri',
+    'silversword': 'Argyroxiphium sandwicense',
+    'silver sword': 'Argyroxiphium sandwicense',
+    'sakura': 'Prunus serrulata',
+    'cherry blossom': 'Prunus serrulata',
+    'wisteria': 'Wisteria',
+    'pitcher plant': 'Nepenthes',
+    'venus flytrap': 'Dionaea muscipula',
+    'sundew': 'Drosera',
+    'edelweiss': 'Leontopodium alpinum',
+    'snowdrop': 'Galanthus',
+    'king protea': 'Protea cynaroides',
+    'night blooming cereus': 'Epiphyllum oxypetalum',
+    'blue pea': 'Clitoria ternatea',
+    'madhumalti': 'Combretum indicum',
+    'kamini': 'Murraya paniculata',
+    'indian lotus': 'Nelumbo nucifera',
     'money plant': 'Epipremnum aureum',
     'gulmohar': 'Delonix regia',
     'amaltas': 'Cassia fistula',
@@ -277,10 +327,121 @@
     'peepal': 'Ficus religiosa',
   };
 
+  // Verified metadata for ultra-rare cultivars & species lacking standalone binomial entries
+  const RARE_CULTIVARS = {
+    "middlemist's red": {
+      commonName: "Middlemist's Red",
+      scientificName: "Camellia japonica 'Middlemist's Red'",
+      lookupName: 'Camellia japonica',
+      family: 'Theaceae',
+      archetype: 'flower',
+      origin: 'Bred in China; brought to Britain in 1804 by nurseryman John Middlemist. Only two widely known surviving specimens exist today: Chiswick House (London) and Treaty House (Waitangi, New Zealand).',
+      description: "One of the world's rarest flowering plants, Middlemist's Red is a deep rose-pink cultivar of Camellia japonica that blooms in conservatory conditions with layered velvet petals resembling a rose.",
+      safety: { safe: true, title: 'Non-Toxic to Pets & Children', detail: 'Camellia japonica is generally non-toxic to cats, dogs, and horses.' },
+      water: 'Keep soil evenly moist (never soggy) with rainwater or soft filtered water.',
+      light: 'Bright filtered light or gentle morning sun; protect from harsh afternoon heat.',
+      soil: 'Acidic, humus-rich, well-draining ericaceous potting mix (pH 5.5–6.2).',
+      temp: '10°C–22°C cool conservatory climate with moderate humidity (50–65%).',
+    },
+    'juliet rose': {
+      commonName: 'Juliet Rose',
+      scientificName: "Rosa 'Ausjameson' (Juliet)",
+      lookupName: 'Rosa',
+      family: 'Rosaceae',
+      archetype: 'flower',
+      origin: 'Bred in England by David Austin over 15 years and unveiled at the 2006 Chelsea Flower Show.',
+      description: 'Famous as one of the rarest luxury cut-flower roses, the Juliet Rose produces apricot-peach rosette blooms with a light tea fragrance.',
+      safety: { safe: true, title: 'Non-Toxic Petals', detail: 'Petals are non-toxic to cats and dogs, though thorns can irritate skin.' },
+      water: 'Deep watering every 3–4 days at the soil base.',
+      light: 'Full sunlight (6+ hours daily).',
+      soil: 'Rich, slightly acidic loamy soil (pH 6.0–6.5).',
+      temp: '15°C–26°C temperate climate.',
+    },
+    'jade vine': {
+      commonName: 'Jade Vine',
+      scientificName: 'Strongylodon macrobotrys',
+      lookupName: 'Strongylodon macrobotrys',
+      family: 'Fabaceae',
+      archetype: 'flower',
+      origin: 'Native to tropical rainforests of the Philippines (Luzon, Mindoro, and Catanduanes).',
+      description: 'An extraordinary rare woody climbing vine producing hanging clusters of luminous turquoise-jade claw-shaped flowers pollinated in the wild by fruit bats.',
+      safety: { safe: true, title: 'Verify Cultivar Safety', detail: 'Keep ornamental vines out of reach of chewing pets until confirmed.' },
+      water: 'Keep evenly moist in warm weather with excellent drainage.',
+      light: 'Bright filtered sunlight; warm tropical conservatory conditions.',
+      soil: 'Humus-rich, moist, well-aerating tropical potting mix.',
+      temp: '20°C–30°C with high humidity (65–85%).',
+    },
+    'chocolate cosmos': {
+      commonName: 'Chocolate Cosmos',
+      scientificName: 'Cosmos atrosanguineus',
+      lookupName: 'Cosmos atrosanguineus',
+      family: 'Asteraceae',
+      archetype: 'flower',
+      origin: 'Endemic to central Mexico; believed extinct in the wild and propagated from a single clone since 1902.',
+      description: 'A velvety dark maroon-brown tuberous perennial celebrated for its unmistakable sweet vanilla-chocolate fragrance in warm sunshine.',
+      safety: { safe: true, title: 'Generally Non-Toxic', detail: 'Considered non-toxic to pets and children; avoid ingesting tubers.' },
+      water: 'Moderate watering during active growth; keep drier during winter dormancy.',
+      light: 'Full direct sunlight (6+ hours daily) enhances bloom fragrance.',
+      soil: 'Fertile, light, well-draining sandy loam.',
+      temp: '15°C–26°C; protect tubers from frost.',
+    },
+    'franklin tree': {
+      commonName: 'Franklin Tree',
+      scientificName: 'Franklinia alatamaha',
+      lookupName: 'Franklinia alatamaha',
+      family: 'Theaceae',
+      archetype: 'flower',
+      origin: 'Formerly native to the Altamaha River valley in Georgia, USA; extinct in the wild since 1803.',
+      description: 'Saved by botanists John and William Bartram, this rare small tree produces fragrant white camellia-like blooms with golden stamens in late summer alongside brilliant crimson autumn foliage.',
+      safety: { safe: true, title: 'Non-Toxic Ornamental Tree', detail: 'Generally non-toxic to pets and children.' },
+      water: 'Keep soil consistently moist, especially in young trees.',
+      light: 'Full sun to light afternoon shade.',
+      soil: 'Acidic, organically rich, well-draining loam (pH 5.0–6.0).',
+      temp: 'Temperate climate (hardy to roughly -20°C once established).',
+    },
+    'ghost orchid': {
+      commonName: 'Ghost Orchid',
+      scientificName: 'Dendrophylax lindenii',
+      lookupName: 'Dendrophylax lindenii',
+      family: 'Orchidaceae',
+      archetype: 'flower',
+      origin: 'Rare endangered epiphyte native to swampy forests of southern Florida, Cuba, and the Bahamas.',
+      description: 'A leafless orchid whose white nocturnal blossoms appear to float on tree trunks, sustained by photosynthetic roots clinging to rough bark.',
+      safety: { safe: true, title: 'Protected Rare Species', detail: 'Legally protected in the wild — never collect wild specimens.' },
+      water: 'Frequent soft rainwater misting with strong airflow.',
+      light: 'Dappled canopy shade.',
+      soil: 'Epiphytic — mounted on bark, never potted in soil.',
+      temp: '20°C–30°C with very high humidity (75–90%).',
+    },
+  };
+
+  function normalizeQuery(rawQuery) {
+    return String(rawQuery || '')
+      .replace(/[\u2018\u2019\u201B\u02BC`]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function resolveCultivarMeta(rawQuery) {
+    const low = normalizeQuery(rawQuery).toLowerCase();
+    const compact = low.replace(/['’]/g, '');
+    if (RARE_CULTIVARS[low]) return RARE_CULTIVARS[low];
+    for (const [key, meta] of Object.entries(RARE_CULTIVARS)) {
+      if (key.replace(/['’]/g, '') === compact || low.includes(key) || (key.includes('middlemist') && compact.includes('middlemist'))) {
+        return meta;
+      }
+    }
+    return null;
+  }
+
   function resolveFlowerAlias(rawQuery) {
-    const q = (rawQuery || '').trim();
+    const q = normalizeQuery(rawQuery);
     const low = q.toLowerCase();
+    const noApos = low.replace(/'s\b/g, '').replace(/'/g, '');
+    const cultivar = resolveCultivarMeta(q);
+    if (cultivar) return cultivar.lookupName;
     if (FLOWER_ALIASES[low]) return FLOWER_ALIASES[low];
+    if (FLOWER_ALIASES[noApos]) return FLOWER_ALIASES[noApos];
     const sorted = Object.keys(FLOWER_ALIASES).sort((a, b) => b.length - a.length);
     for (const alias of sorted) {
       if (alias.length >= 4 && new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(low)) {
@@ -574,7 +735,8 @@
    */
   function stripBotanicalAuthor(name) {
     if (!name) return '';
-    const cleaned = String(name)
+    const cleaned = normalizeQuery(name)
+      .replace(/\s*'.*'\s*/g, ' ')
       .replace(/\s*\([^)]*\)\s*/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -686,7 +848,8 @@
     });
 
     // Parse iNaturalist Taxa results + Tier 4 fallback (wild observations if default_photo missing)
-    const inatTaxa = inatData?.results || [];
+    // Filter strictly to Plantae so animals with matching names (e.g. "Jade Vine" whipsnake!) never leak in
+    const inatTaxa = (inatData?.results || []).filter((t) => !t?.iconic_taxon_name || t.iconic_taxon_name === 'Plantae');
     const taxaWithoutPhoto = [];
     inatTaxa.forEach((t) => {
       const ph = t?.default_photo;
@@ -1309,8 +1472,10 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
       } catch { /* fall through to direct browser APIs */ }
     }
 
-    // 1. Resolve regional/common flower names (e.g. "gudhal" -> "Hibiscus rosa-sinensis", "kadupul" -> "Epiphyllum oxypetalum")
-    const resolvedQ = resolveFlowerAlias(q);
+    // 1. Resolve regional/common/rare cultivar names (e.g. "middlemist's red" -> Camellia japonica 'Middlemist's Red')
+    const normalizedQ = normalizeQuery(q);
+    const cultivarMeta = resolveCultivarMeta(normalizedQ);
+    const resolvedQ = cultivarMeta ? cultivarMeta.lookupName : resolveFlowerAlias(normalizedQ);
 
     // Run official Google Custom Search in parallel if configured
     const googleWebPromise = hasGoogleCse() ? searchGoogleCSE(q, false, 6) : Promise.resolve([]);
@@ -1363,13 +1528,14 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     let gbifData = null;
     let inatTaxon = null;
 
-    const [googleHits, wdRaw, wsRaw, wikidataRaw, gbifRaw, inatRaw] = await Promise.all([
+    const [googleHits, wdRaw, wsRaw, wikidataRaw, gbifRaw, gbifSearchRaw, inatRaw] = await Promise.all([
       googleWebPromise,
       safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(resolvedQ)}`),
-      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' flower plant species')}&gsrlimit=6&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
-      safeFetchJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=en&limit=4&format=json&origin=*`),
+      safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(resolvedQ)}&gsrlimit=6&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
+      safeFetchJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(normalizedQ)}&language=en&limit=4&format=json&origin=*`),
       safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(resolvedQ)}&kingdom=Plantae`),
-      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(resolvedQ)}&iconic_taxa=Plantae&per_page=4&is_active=true`)
+      safeFetchJson(`https://api.gbif.org/v1/species/search?q=${encodeURIComponent(resolvedQ)}&highertaxonKey=6&limit=4`),
+      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(resolvedQ)}&iconic_taxa=Plantae&per_page=6&is_active=true`)
     ]);
     // Reject non-plant Wikipedia pages (movies, cars, singers named Rose/Lotus/Lily/Iris!)
     if (wdRaw && wdRaw.type !== 'disambiguation' && isBotanicalText(wdRaw.extract || wdRaw.description || '')) {
@@ -1377,8 +1543,8 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     }
     if (!wikiData && wsRaw) {
       const pages = Object.values(wsRaw?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
-      const bestBotanical = pages.find((p) => isBotanicalText(p.extract || p.title || '')) || pages[0];
-      if (bestBotanical && isBotanicalText(bestBotanical.extract || '')) {
+      const bestBotanical = pages.find((p) => isBotanicalText(p.extract || ''));
+      if (bestBotanical) {
         wikiData = {
           title: bestBotanical.title,
           extract: bestBotanical.extract,
@@ -1387,31 +1553,44 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
         };
       }
     }
-    if (isGoodGbifMatch(gbifRaw)) gbifData = gbifRaw;
-    if (inatRaw) inatTaxon = inatRaw?.results?.[0] || null;
+    if (isGoodGbifMatch(gbifRaw)) {
+      gbifData = gbifRaw;
+    } else if (Array.isArray(gbifSearchRaw?.results)) {
+      const goodFt = gbifSearchRaw.results.find((r) => isGoodGbifMatch(r));
+      if (goodFt) gbifData = goodFt;
+    }
+    // Strictly filter iNaturalist to Plantae (prevents reptiles/insects with matching names like Jade Vine whipsnake!)
+    if (inatRaw) {
+      const plantTaxa = (inatRaw?.results || []).filter((t) => t?.iconic_taxon_name === 'Plantae');
+      inatTaxon = plantTaxa[0] || null;
+    }
 
-    // Prioritize verified iNaturalist / GBIF binomial over arbitrary Wikipedia titles!
+    // Prioritize verified cultivar metadata -> GBIF/iNaturalist binomial -> botanical Wikipedia title!
     const rawSci =
+      (cultivarMeta && cultivarMeta.scientificName) ||
       (gbifData && gbifData.canonicalName) ||
       (inatTaxon && inatTaxon.name) ||
       (wikiData && wikiData.title) ||
       resolvedQ;
-    const sciName = stripBotanicalAuthor(rawSci) || rawSci;
-    const family = (gbifData && gbifData.family) || (inatTaxon && inatTaxon.iconic_taxon_name) || 'Plantae';
+    const sciName = cultivarMeta ? cultivarMeta.scientificName : (stripBotanicalAuthor(rawSci) || rawSci);
+    const family = (cultivarMeta && cultivarMeta.family) || (gbifData && gbifData.family) || (inatTaxon && inatTaxon.iconic_taxon_name) || 'Plantae';
     const botanicalWd = (wikidataRaw?.search || []).find((e) => isBotanicalText(e?.description || ''));
     const wdDesc = botanicalWd?.description || '';
-    const desc = wikiData?.extract || wdDesc || googleHits?.[0]?.snippet || `${inatTaxon?.preferred_common_name || q} (${sciName}) is a plant species cataloged in global botanical registries.`;
+    const desc = (cultivarMeta && cultivarMeta.description) || wikiData?.extract || wdDesc || googleHits?.[0]?.snippet || `${inatTaxon?.preferred_common_name || normalizedQ} (${sciName}) is a plant species cataloged in global botanical registries.`;
     const lowerDesc = desc.toLowerCase();
 
-    let archetype = 'tropical';
-    if (lowerDesc.includes('cactus') || lowerDesc.includes('succulent') || lowerDesc.includes('arid') || lowerDesc.includes('desert')) archetype = 'succulent';
-    else if (lowerDesc.includes('fern') || lowerDesc.includes('frond')) archetype = 'fern';
-    else if (lowerDesc.includes('orchid') || lowerDesc.includes('flower') || lowerDesc.includes('lotus') || lowerDesc.includes('rose') || lowerDesc.includes('tulip') || lowerDesc.includes('lily') || lowerDesc.includes('hibiscus') || lowerDesc.includes('blossom') || lowerDesc.includes('sunflower') || lowerDesc.includes('marigold')) archetype = 'flower';
-    else if (lowerDesc.includes('tree') || lowerDesc.includes('maple') || lowerDesc.includes('bonsai') || lowerDesc.includes('woody')) archetype = 'bonsai';
+    let archetype = (cultivarMeta && cultivarMeta.archetype) || 'tropical';
+    if (!cultivarMeta) {
+      if (lowerDesc.includes('cactus') || lowerDesc.includes('succulent') || lowerDesc.includes('arid') || lowerDesc.includes('desert')) archetype = 'succulent';
+      else if (lowerDesc.includes('fern') || lowerDesc.includes('frond')) archetype = 'fern';
+      else if (lowerDesc.includes('orchid') || lowerDesc.includes('flower') || lowerDesc.includes('lotus') || lowerDesc.includes('rose') || lowerDesc.includes('tulip') || lowerDesc.includes('lily') || lowerDesc.includes('hibiscus') || lowerDesc.includes('blossom') || lowerDesc.includes('sunflower') || lowerDesc.includes('marigold') || lowerDesc.includes('camellia')) archetype = 'flower';
+      else if (lowerDesc.includes('tree') || lowerDesc.includes('maple') || lowerDesc.includes('bonsai') || lowerDesc.includes('woody')) archetype = 'bonsai';
+    }
 
-    const commonResolved = wikiData?.title || inatTaxon?.preferred_common_name || q;
+    const commonResolved = (cultivarMeta && cultivarMeta.commonName) || wikiData?.title || inatTaxon?.preferred_common_name || normalizedQ;
     // Always run our full 7-tier real image waterfall so rare/uncommon plants ALWAYS find real photos!
-    const photoPack = await fetchRealPlantImage(sciName, commonResolved, q);
+    const photoLookupSci = cultivarMeta ? cultivarMeta.lookupName : sciName;
+    const photoPack = await fetchRealPlantImage(photoLookupSci, commonResolved, normalizedQ);
     const directThumb = wikiData?.thumbnail?.source || inatTaxon?.default_photo?.large_url || inatTaxon?.default_photo?.medium_url || null;
     const photoCandidates = photoPack?.candidates || (directThumb ? [{ url: directThumb, source: 'Wikipedia Photo' }] : []);
     const realPhotoUrl = photoCandidates[0]?.url || directThumb || null;
@@ -1422,25 +1601,27 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
       scientificName: sciName,
       family,
       archetype,
-      origin: lowerDesc.includes('native to')
+      origin: (cultivarMeta && cultivarMeta.origin) || (lowerDesc.includes('native to')
         ? desc.slice(lowerDesc.indexOf('native to'), lowerDesc.indexOf('native to') + 120).split('.')[0]
-        : 'Global botanical distribution (see botanical profile)',
+        : 'Global botanical distribution (see botanical profile)'),
       healthScore: 90,
-      conditionTitle: 'Global Flora Record',
+      conditionTitle: cultivarMeta ? 'Rare Cultivar Record' : 'Global Flora Record',
       conditionStatus: 'healthy',
-      conditionDetail: 'Verified reference profile retrieved from global botanical registries.',
+      conditionDetail: cultivarMeta
+        ? 'Verified botanical cultivar profile paired with live species imagery & research.'
+        : 'Verified reference profile retrieved from global botanical registries.',
       description: desc.slice(0, 360) + (desc.length > 360 ? '...' : ''),
-      safety: {
+      safety: (cultivarMeta && cultivarMeta.safety) || {
         safe: !lowerDesc.includes('toxic') && !lowerDesc.includes('poison'),
         title: lowerDesc.includes('toxic') || lowerDesc.includes('poison') ? 'Caution: Potential Toxicity' : 'Verify Cultivar Safety',
         detail: lowerDesc.includes('toxic') || lowerDesc.includes('poison')
           ? 'Botanical records indicate potential toxicity. Keep out of reach of pets and children.'
           : 'Confirm exact cultivar toxicity before placing near pets or children.'
       },
-      water: archetype === 'succulent' ? 'Infrequent deep watering; allow soil to dry fully.' : 'Moderate watering once top 1–2 inches of soil feel dry.',
-      light: archetype === 'fern' ? 'Filtered shade to bright indirect light.' : 'Bright indirect sunlight (4–6 hours daily).',
-      soil: archetype === 'succulent' ? 'Sandy, fast-draining mineral potting mix.' : 'Well-draining, organic-rich loamy substrate.',
-      temp: '16°C–28°C with balanced ambient humidity.',
+      water: (cultivarMeta && cultivarMeta.water) || (archetype === 'succulent' ? 'Infrequent deep watering; allow soil to dry fully.' : 'Moderate watering once top 1–2 inches of soil feel dry.'),
+      light: (cultivarMeta && cultivarMeta.light) || (archetype === 'fern' ? 'Filtered shade to bright indirect light.' : 'Bright indirect sunlight (4–6 hours daily).'),
+      soil: (cultivarMeta && cultivarMeta.soil) || (archetype === 'succulent' ? 'Sandy, fast-draining mineral potting mix.' : 'Well-draining, organic-rich loamy substrate.'),
+      temp: (cultivarMeta && cultivarMeta.temp) || '16°C–28°C with balanced ambient humidity.',
       nurtureSteps: [
         'Match watering intervals to seasonal daylight and container drainage.',
         'Inspect leaf undersides weekly for mites, scale, or aphids.',
@@ -1483,18 +1664,21 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
       return cached;
     }
 
-    const [googleHits, googleImgHits, wikiSum, gbifRaw, inatTaxa, openAlex] = await Promise.all([
+    const [googleHits, googleImgHits, wikiSum, gbifRaw, gbifSearchRaw, inatTaxa, openAlex] = await Promise.all([
       hasGoogleCse() ? searchGoogleCSE(plant?.rawQuery || common || query, false, 6) : Promise.resolve([]),
       hasGoogleCse() ? searchGoogleCSE(plant?.rawQuery || common || query, true, 6) : Promise.resolve([]),
       safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`),
       safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(query)}&kingdom=Plantae`),
-      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&iconic_taxa=Plantae&per_page=1&is_active=true`),
+      safeFetchJson(`https://api.gbif.org/v1/species/search?q=${encodeURIComponent(query)}&highertaxonKey=6&limit=4`),
+      safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&iconic_taxa=Plantae&per_page=5&is_active=true`),
       safeFetchJson(`https://api.openalex.org/works?search=${encodeURIComponent(query + ' plant')}&per-page=3&sort=relevance_score:desc`)
     ]);
 
-    const gbifMatch = isGoodGbifMatch(gbifRaw) ? gbifRaw : null;
+    const gbifMatch = isGoodGbifMatch(gbifRaw)
+      ? gbifRaw
+      : ((gbifSearchRaw?.results || []).find((r) => isGoodGbifMatch(r)) || null);
     const taxonKey = gbifMatch?.usageKey || gbifMatch?.speciesKey || null;
-    const inatTaxon = inatTaxa?.results?.[0] || null;
+    const inatTaxon = (inatTaxa?.results || []).filter((t) => t?.iconic_taxon_name === 'Plantae')[0] || null;
     const inatId = inatTaxon?.id || null;
 
     // If user has a Gemini key (AQ./AIza) and no Google results were attached yet, fetch live Google Grounding directly!

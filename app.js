@@ -574,8 +574,9 @@
     document.getElementById('hero-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // 5. Demo Specimen Tiles with Real Photographs
-  window.FloraEngine.SPECIMENS.forEach(async (spec) => {
+  // 5. Demo Specimen Tiles with Real Photographs (staggered 2 at a time to avoid Wikipedia HTTP 429!)
+  const demoTileImgs = [];
+  window.FloraEngine.SPECIMENS.forEach((spec) => {
     const tile = document.createElement('button');
     tile.className = 'demo-tile';
     const img = document.createElement('img');
@@ -594,25 +595,34 @@
       speakCurrentReport();
     });
     demoGrid.appendChild(tile);
-
-    const fetched = await window.FloraEngine.fetchRealPlantImage(spec.scientificName, spec.commonName);
-    if (fetched?.url) {
-      spec.thumbnailUrl = fetched.url;
-      spec.fallbackThumbnailUrl = fetched.fallbackUrl || null;
-      spec.photoCandidates = fetched.candidates || null;
-      spec.photoSource = fetched.source;
-      const tileQueue = fetched.candidates?.length ? fetched.candidates.map((c) => c.url) : [fetched.url, fetched.fallbackUrl].filter(Boolean);
-      let tileIdx = 0;
-      img.onerror = () => {
-        tileIdx++;
-        if (tileIdx < tileQueue.length) img.src = tileQueue[tileIdx];
-      };
-      img.src = tileQueue[0];
-      if (currentPlant.id === spec.id && !currentPlant.uploadedPhoto) {
-        applyStagePhoto(fetched.url, fetched.source, fetched.fallbackUrl, fetched.candidates);
-      }
-    }
+    demoTileImgs.push({ spec, img });
   });
+
+  (async () => {
+    for (let i = 0; i < demoTileImgs.length; i += 2) {
+      const batch = demoTileImgs.slice(i, i + 2);
+      await Promise.all(batch.map(async ({ spec, img }) => {
+        const fetched = await window.FloraEngine.fetchRealPlantImage(spec.scientificName, spec.commonName);
+        if (fetched?.url) {
+          spec.thumbnailUrl = fetched.url;
+          spec.fallbackThumbnailUrl = fetched.fallbackUrl || null;
+          spec.photoCandidates = fetched.candidates || null;
+          spec.photoSource = fetched.source;
+          const tileQueue = fetched.candidates?.length ? fetched.candidates.map((c) => c.url) : [fetched.url, fetched.fallbackUrl].filter(Boolean);
+          let tileIdx = 0;
+          img.onerror = () => {
+            tileIdx++;
+            if (tileIdx < tileQueue.length) img.src = tileQueue[tileIdx];
+          };
+          img.src = tileQueue[0];
+          if (currentPlant.id === spec.id && !currentPlant.uploadedPhoto) {
+            applyStagePhoto(fetched.url, fetched.source, fetched.fallbackUrl, fetched.candidates);
+          }
+        }
+      }));
+      if (i + 2 < demoTileImgs.length) await new Promise((r) => setTimeout(r, 320));
+    }
+  })();
 
   // 6. Photo Upload & Drag-Drop (Auto-compressed immediately for low-RAM phones!)
   function loadPreviewFile(file) {

@@ -36,13 +36,19 @@ jobs:
           print("Health OK:", info)
           assert info["aliasesCount"] >= 40
 
-          # Verify flower alias resolution fixes regional & common flower names
+          # Verify flower alias resolution fixes regional, common & rare cultivar names
           assert planty_app.resolve_plant_query("gudhal")[0] == "Hibiscus rosa-sinensis"
           assert planty_app.resolve_plant_query("mogra")[0] == "Jasminum sambac"
           assert planty_app.resolve_plant_query("kadupul")[0] == "Epiphyllum oxypetalum"
           assert planty_app.resolve_plant_query("blue lotus")[0] == "Nymphaea caerulea"
           assert planty_app.resolve_plant_query("lotus")[0] == "Nelumbo nucifera"
-          print("Flower alias tests PASSED!")
+          assert planty_app.resolve_plant_query("middlemist's red")[0] == "Camellia japonica"
+          assert planty_app.resolve_plant_query("Middlemist\u2019s Red")[0] == "Camellia japonica"
+          assert planty_app.resolve_plant_query("jade vine")[0] == "Strongylodon macrobotrys"
+          assert planty_app.resolve_plant_query("chocolate cosmos")[0] == "Cosmos atrosanguineus"
+          assert planty_app.resolve_cultivar_meta("middlemist's red")["scientificName"] == "Camellia japonica 'Middlemist's Red'"
+          assert planty_app.strip_botanical_author("Camellia japonica 'Middlemist's Red'") == "Camellia japonica"
+          print("Flower alias & rare cultivar tests PASSED!")
 
           # Verify live JSON extractor handles <think> blocks & markdown fences
           parsed = planty_app.extract_json_object('<think>reasoning...</think>\n```json\n{"commonName":"Hibiscus","scientificName":"Hibiscus rosa-sinensis"}\n```')

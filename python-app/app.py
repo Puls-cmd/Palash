@@ -120,7 +120,57 @@ FLOWER_ALIASES: dict[str, str] = {
     "petunia": "Petunia",
     "zinnia": "Zinnia",
     "corpse flower": "Amorphophallus titanum",
+    "titan arum": "Amorphophallus titanum",
+    "rafflesia": "Rafflesia arnoldii",
     "ghost orchid": "Dendrophylax lindenii",
+    "middlemist's red": "Camellia japonica",
+    "middlemist red": "Camellia japonica",
+    "middlemists red": "Camellia japonica",
+    "middlemist's camellia": "Camellia japonica",
+    "middlemist camellia": "Camellia japonica",
+    "middlemist": "Camellia japonica",
+    "camellia": "Camellia japonica",
+    "golden camellia": "Camellia nitidissima",
+    "jade vine": "Strongylodon macrobotrys",
+    "chocolate cosmos": "Cosmos atrosanguineus",
+    "franklin tree": "Franklinia alatamaha",
+    "gibraltar campion": "Silene tomentosa",
+    "parrot's beak": "Lotus berthelotii",
+    "parrots beak": "Lotus berthelotii",
+    "koki'o": "Kokia cookei",
+    "wood's cycad": "Encephalartos woodii",
+    "welwitschia": "Welwitschia mirabilis",
+    "dragon's blood tree": "Dracaena cinnabari",
+    "black bat flower": "Tacca chantrieri",
+    "monkey orchid": "Dracula simia",
+    "bee orchid": "Ophrys apifera",
+    "blue poppy": "Meconopsis betonicifolia",
+    "himalayan blue poppy": "Meconopsis betonicifolia",
+    "bleeding heart": "Lamprocapnos spectabilis",
+    "rothschild's slipper orchid": "Paphiopedilum rothschildianum",
+    "lady's slipper orchid": "Cypripedium calceolus",
+    "fire lily": "Gloriosa superba",
+    "flame lily": "Gloriosa superba",
+    "bird of paradise": "Strelitzia reginae",
+    "juliet rose": "Rosa",
+    "rainbow eucalyptus": "Eucalyptus deglupta",
+    "western underground orchid": "Rhizanthella gardneri",
+    "silversword": "Argyroxiphium sandwicense",
+    "silver sword": "Argyroxiphium sandwicense",
+    "sakura": "Prunus serrulata",
+    "cherry blossom": "Prunus serrulata",
+    "wisteria": "Wisteria",
+    "pitcher plant": "Nepenthes",
+    "venus flytrap": "Dionaea muscipula",
+    "sundew": "Drosera",
+    "edelweiss": "Leontopodium alpinum",
+    "snowdrop": "Galanthus",
+    "king protea": "Protea cynaroides",
+    "night blooming cereus": "Epiphyllum oxypetalum",
+    "blue pea": "Clitoria ternatea",
+    "madhumalti": "Combretum indicum",
+    "kamini": "Murraya paniculata",
+    "indian lotus": "Nelumbo nucifera",
     "aloe": "Aloe vera",
     "aloe vera": "Aloe vera",
     "snake plant": "Dracaena trifasciata",
@@ -135,6 +185,102 @@ FLOWER_ALIASES: dict[str, str] = {
     "palash": "Butea monosperma",
     "flame of the forest": "Butea monosperma",
 }
+
+RARE_CULTIVARS: dict[str, dict[str, Any]] = {
+    "middlemist's red": {
+        "commonName": "Middlemist's Red",
+        "scientificName": "Camellia japonica 'Middlemist's Red'",
+        "lookupName": "Camellia japonica",
+        "family": "Theaceae",
+        "origin": "Bred in China; introduced to Britain in 1804 by John Middlemist. Only two widely known surviving specimens exist today (Chiswick House, London & Treaty House, Waitangi, New Zealand).",
+        "description": "One of the world's rarest flowering plants, Middlemist's Red is a deep rose-pink Camellia japonica cultivar with layered velvet petals resembling a rose.",
+        "safety": {"safe": True, "title": "Non-Toxic to Pets & Children", "detail": "Camellia japonica is generally considered non-toxic to cats, dogs, and horses."},
+        "water": "Keep soil evenly moist (never soggy) with rainwater or soft filtered water.",
+        "light": "Bright filtered light or gentle morning sun; protect from harsh afternoon heat.",
+        "soil": "Acidic, humus-rich, well-draining ericaceous mix (pH 5.5–6.2).",
+        "temp": "10°C–22°C cool conservatory climate with 50–65% humidity.",
+    },
+    "juliet rose": {
+        "commonName": "Juliet Rose",
+        "scientificName": "Rosa 'Ausjameson' (Juliet)",
+        "lookupName": "Rosa",
+        "family": "Rosaceae",
+        "origin": "Bred in England by David Austin over 15 years (unveiled 2006 Chelsea Flower Show).",
+        "description": "A rare luxury rosette rose displaying apricot-peach layered blooms with a soft tea fragrance.",
+        "safety": {"safe": True, "title": "Non-Toxic Petals", "detail": "Petals are non-toxic to pets; handle thorny canes carefully."},
+        "water": "Deep watering every 3–4 days at the soil base.",
+        "light": "Full sunlight (6+ hours daily).",
+        "soil": "Rich, slightly acidic loamy soil (pH 6.0–6.5).",
+        "temp": "15°C–26°C temperate climate.",
+    },
+    "jade vine": {
+        "commonName": "Jade Vine",
+        "scientificName": "Strongylodon macrobotrys",
+        "lookupName": "Strongylodon macrobotrys",
+        "family": "Fabaceae",
+        "origin": "Tropical rainforests of the Philippines (Luzon, Mindoro, Catanduanes).",
+        "description": "A rare woody vine bearing luminous turquoise-jade claw-shaped flowers pollinated by bats.",
+        "safety": {"safe": True, "title": "Verify Cultivar Safety", "detail": "Keep ornamental vines out of reach of chewing pets until confirmed."},
+        "water": "Keep evenly moist in warm weather with active drainage.",
+        "light": "Bright filtered sunlight in warm humid air.",
+        "soil": "Humus-rich, well-aerating tropical potting mix.",
+        "temp": "20°C–30°C with 65–85% humidity.",
+    },
+    "chocolate cosmos": {
+        "commonName": "Chocolate Cosmos",
+        "scientificName": "Cosmos atrosanguineus",
+        "lookupName": "Cosmos atrosanguineus",
+        "family": "Asteraceae",
+        "origin": "Endemic to central Mexico; believed extinct in the wild and propagated since 1902.",
+        "description": "A dark maroon-brown tuberous perennial famous for its rich vanilla-chocolate scent in warm sunshine.",
+        "safety": {"safe": True, "title": "Generally Non-Toxic", "detail": "Non-toxic to pets and children; avoid ingesting tubers."},
+        "water": "Moderate watering in growth; drier during winter dormancy.",
+        "light": "Full direct sunlight (6+ hours daily).",
+        "soil": "Fertile, light, well-draining sandy loam.",
+        "temp": "15°C–26°C; shield tubers from frost.",
+    },
+    "franklin tree": {
+        "commonName": "Franklin Tree",
+        "scientificName": "Franklinia alatamaha",
+        "lookupName": "Franklinia alatamaha",
+        "family": "Theaceae",
+        "origin": "Altamaha River valley, Georgia, USA; extinct in the wild since 1803.",
+        "description": "A rare small ornamental tree producing fragrant white camellia-like late-summer flowers and crimson fall foliage.",
+        "safety": {"safe": True, "title": "Non-Toxic Ornamental Tree", "detail": "Generally non-toxic to pets and children."},
+        "water": "Keep soil evenly moist, especially while establishing.",
+        "light": "Full sun to light afternoon shade.",
+        "soil": "Acidic, humus-rich, well-draining loam (pH 5.0–6.0).",
+        "temp": "Temperate climate; cold-hardy once established.",
+    },
+    "ghost orchid": {
+        "commonName": "Ghost Orchid",
+        "scientificName": "Dendrophylax lindenii",
+        "lookupName": "Dendrophylax lindenii",
+        "family": "Orchidaceae",
+        "origin": "Swampy forests of southern Florida, Cuba, and the Bahamas.",
+        "description": "A rare leafless epiphytic orchid with white nocturnal blooms sustained by green photosynthetic roots on tree bark.",
+        "safety": {"safe": True, "title": "Protected Rare Species", "detail": "Legally protected in the wild — never collect wild specimens."},
+        "water": "Frequent soft rainwater misting with strong airflow.",
+        "light": "Dappled canopy shade.",
+        "soil": "Epiphytic — mounted on bark, never potted in soil.",
+        "temp": "20°C–30°C with 75–90% humidity.",
+    },
+}
+
+
+def normalize_query(raw_query: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[\u2018\u2019\u201B\u02BC`]", "'", str(raw_query or ""))).strip()
+
+
+def resolve_cultivar_meta(raw_query: str) -> dict[str, Any] | None:
+    low = normalize_query(raw_query).lower()
+    compact = re.sub(r"['’]", "", low)
+    if low in RARE_CULTIVARS:
+        return RARE_CULTIVARS[low]
+    for key, meta in RARE_CULTIVARS.items():
+        if key.replace("'", "") == compact or key in low or ("middlemist" in key and "middlemist" in compact):
+            return meta
+    return None
 
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json"})
@@ -180,7 +326,9 @@ def is_good_gbif_match(gbif: Any) -> bool:
 def strip_botanical_author(name: str) -> str:
     if not name:
         return ""
-    cleaned = re.sub(r"\s*\([^)]*\)\s*", " ", str(name))
+    cleaned = normalize_query(name)
+    cleaned = re.sub(r"\s*'.*'\s*", " ", cleaned)
+    cleaned = re.sub(r"\s*\([^)]*\)\s*", " ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     parts = cleaned.split(" ")
     if len(parts) >= 2 and re.match(r"^[A-Z][a-z-]+$", parts[0]) and re.match(r"^[a-z-]+$", parts[1]):
@@ -536,12 +684,17 @@ def call_ai_provider(
 
 
 def resolve_plant_query(raw_query: str) -> tuple[str, str]:
-    """Resolve flower nicknames, regional names, and typos into botanical targets."""
-    q = (raw_query or "").strip()
+    """Resolve rare cultivars, flower nicknames, regional names, and smart quotes."""
+    q = normalize_query(raw_query)
     low = q.lower()
+    no_apos = re.sub(r"'s\b", "", low).replace("'", "")
+    cultivar = resolve_cultivar_meta(q)
+    if cultivar:
+        return cultivar["lookupName"], q
     if low in FLOWER_ALIASES:
         return FLOWER_ALIASES[low], q
-    # Check suffix/prefix like "white hibiscus" or "pink lotus"
+    if no_apos in FLOWER_ALIASES:
+        return FLOWER_ALIASES[no_apos], q
     for alias, latin in sorted(FLOWER_ALIASES.items(), key=lambda x: -len(x[0])):
         if re.search(rf"\b{re.escape(alias)}\b", low) and len(alias) >= 4:
             return latin, q
@@ -554,11 +707,12 @@ def research_plant_and_photos(
     cse_cx: str | None = None,
 ) -> dict[str, Any]:
     """Google-first live internet research & 8-tier real flower/plant photo finder."""
+    cultivar_meta = resolve_cultivar_meta(raw_query)
     resolved, original = resolve_plant_query(raw_query)
     if not resolved:
         return {"error": "Empty query"}
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=9) as pool:
         f_google = pool.submit(google_custom_search, original, cse_key, cse_cx, False, 6)
         f_google_img = pool.submit(google_custom_search, original, cse_key, cse_cx, True, 6)
         f_wiki_sum = pool.submit(safe_get_json, f"https://en.wikipedia.org/api/rest_v1/page/summary/{quote(resolved)}")
@@ -568,7 +722,7 @@ def research_plant_and_photos(
             {
                 "action": "query",
                 "generator": "search",
-                "gsrsearch": f"{original} plant flower",
+                "gsrsearch": resolved,
                 "gsrlimit": 5,
                 "prop": "extracts|pageimages",
                 "exintro": 1,
@@ -589,10 +743,15 @@ def research_plant_and_photos(
             "https://api.gbif.org/v1/species/match",
             {"name": resolved, "kingdom": "Plantae"},
         )
+        f_gbif_search = pool.submit(
+            safe_get_json,
+            "https://api.gbif.org/v1/species/search",
+            {"q": resolved, "highertaxonKey": 6, "limit": 4},
+        )
         f_inat = pool.submit(
             safe_get_json,
             "https://api.inaturalist.org/v1/taxa",
-            {"q": resolved, "iconic_taxa": "Plantae", "per_page": 3, "is_active": "true"},
+            {"q": resolved, "iconic_taxa": "Plantae", "per_page": 6, "is_active": "true"},
         )
         f_commons = pool.submit(
             safe_get_json,
@@ -617,6 +776,7 @@ def research_plant_and_photos(
         wiki_search = f_wiki_search.result()
         wikidata = f_wikidata.result()
         gbif_match = f_gbif.result()
+        gbif_search = f_gbif_search.result()
         inat_data = f_inat.result()
         commons = f_commons.result()
 
@@ -638,22 +798,26 @@ def research_plant_and_photos(
             }
 
     if not is_good_gbif_match(gbif_match):
-        gbif_match = None
+        ft_hits = (gbif_search or {}).get("results") or []
+        gbif_match = next((r for r in ft_hits if is_good_gbif_match(r)), None)
 
-    inat_results = (inat_data or {}).get("results") or []
+    # Strictly filter iNaturalist to Plantae (prevents animal false hits like Jade Vine whipsnake!)
+    inat_results = [t for t in ((inat_data or {}).get("results") or []) if t.get("iconic_taxon_name") == "Plantae"]
     inat_taxon = inat_results[0] if inat_results else None
     taxon_key = (gbif_match or {}).get("usageKey") or (gbif_match or {}).get("speciesKey")
     inat_id = (inat_taxon or {}).get("id")
 
     raw_sci = (
-        (gbif_match or {}).get("canonicalName")
+        (cultivar_meta or {}).get("scientificName")
+        or (gbif_match or {}).get("canonicalName")
         or (inat_taxon or {}).get("name")
         or strip_botanical_author((gbif_match or {}).get("scientificName", ""))
         or resolved
     )
-    sci_name = strip_botanical_author(raw_sci) or raw_sci
+    sci_name = cultivar_meta["scientificName"] if cultivar_meta else (strip_botanical_author(raw_sci) or raw_sci)
     common_name = (
-        (best_wiki or {}).get("title")
+        (cultivar_meta or {}).get("commonName")
+        or (best_wiki or {}).get("title")
         or (inat_taxon or {}).get("preferred_common_name")
         or original.title()
     )
@@ -761,7 +925,7 @@ def research_plant_and_photos(
         for w in (openalex or {}).get("results") or []
     ]
 
-    desc = (best_wiki or {}).get("extract") or ""
+    desc = (cultivar_meta or {}).get("description") or (best_wiki or {}).get("extract") or ""
     if not desc and wikidata:
         sr = (wikidata.get("search") or [{}])[0]
         desc = sr.get("description") or ""
@@ -772,9 +936,12 @@ def research_plant_and_photos(
 
     low_desc = desc.lower()
     origin = (
-        desc[low_desc.index("native to") : low_desc.index("native to") + 130].split(".")[0]
-        if "native to" in low_desc
-        else (f"Documented in {', '.join(top_countries[:4])}" if top_countries else "Global distribution — see live sources below.")
+        (cultivar_meta or {}).get("origin")
+        or (
+            desc[low_desc.index("native to") : low_desc.index("native to") + 130].split(".")[0]
+            if "native to" in low_desc
+            else (f"Documented in {', '.join(top_countries[:4])}" if top_countries else "Global distribution — see live sources below.")
+        )
     )
 
     taxonomy = " › ".join(
@@ -878,14 +1045,18 @@ def research_plant_and_photos(
     return {
         "commonName": common_name,
         "scientificName": sci_name,
-        "family": (gbif_match or {}).get("family") or (inat_taxon or {}).get("iconic_taxon_name") or "Plantae",
+        "family": (cultivar_meta or {}).get("family") or (gbif_match or {}).get("family") or (inat_taxon or {}).get("iconic_taxon_name") or "Plantae",
         "origin": origin,
         "healthScore": 92,
-        "conditionTitle": "Verified Live Record",
+        "conditionTitle": "Rare Cultivar Record" if cultivar_meta else "Verified Live Record",
         "conditionStatus": "healthy",
-        "conditionDetail": "Retrieved live from global botanical registries & web search.",
+        "conditionDetail": (
+            "Verified rare cultivar profile paired with live species imagery & research."
+            if cultivar_meta
+            else "Retrieved live from global botanical registries & web search."
+        ),
         "description": desc[:420] + ("..." if len(desc) > 420 else ""),
-        "safety": {
+        "safety": (cultivar_meta or {}).get("safety") or {
             "safe": "toxic" not in low_desc and "poison" not in low_desc,
             "title": "Caution: Potential Toxicity" if ("toxic" in low_desc or "poison" in low_desc) else "Verify Cultivar Safety",
             "detail": (
@@ -894,10 +1065,10 @@ def research_plant_and_photos(
                 else "Always double-check toxicity for your exact cultivar before placing near pets or children."
             ),
         },
-        "water": "Moderate watering when top 1–2 inches of soil dry (adjust for succulent/aquatic species).",
-        "light": "Bright sunlight or filtered indirect light matching native habitat.",
-        "soil": "Well-draining, organic-rich potting mix suitable for the species.",
-        "temp": "16°C–29°C with balanced ambient airflow.",
+        "water": (cultivar_meta or {}).get("water") or "Moderate watering when top 1–2 inches of soil dry (adjust for succulent/aquatic species).",
+        "light": (cultivar_meta or {}).get("light") or "Bright sunlight or filtered indirect light matching native habitat.",
+        "soil": (cultivar_meta or {}).get("soil") or "Well-draining, organic-rich potting mix suitable for the species.",
+        "temp": (cultivar_meta or {}).get("temp") or "16°C–29°C with balanced ambient airflow.",
         "nurtureSteps": [
             "Check soil moisture depth before each watering to prevent root rot.",
             "Match sunlight duration to native habitat described above.",
