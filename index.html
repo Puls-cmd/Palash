@@ -32,11 +32,12 @@
         <input
           type="text"
           id="global-plant-search"
-          placeholder="Search any plant (Rose, Lotus, Kadupul, Neem, Monstera)..."
+          placeholder="Search on Google (Rose, Lotus, Kadupul, Neem)..."
           data-i18n-placeholder="searchPlaceholder"
           autocomplete="off"
         />
         <button id="global-search-btn" class="btn-solid-amber" data-i18n="lookupBtn">Search</button>
+        <button id="google-web-search-btn" class="btn-google-chip" type="button" title="Open query directly in Google Search">Google</button>
       </div>
 
       <div class="top-center-controls">
@@ -205,6 +206,17 @@
           <p class="card-body-lg" id="plant-description">Prized across cultures for layered fragrance and velvety petals, the China Rose blooms repeatedly from spring through autumn on thorny woody canes.</p>
         </div>
 
+        <div class="card max-card google-quick-card">
+          <div class="google-quick-row">
+            <span class="google-engine-badge">Search Engine: Google</span>
+            <div class="google-quick-actions">
+              <a id="overview-google-web" class="source-link-chip" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Google Web</a>
+              <a id="overview-google-images" class="source-link-chip" href="https://www.google.com/search?tbm=isch&amp;q=Red+Rose+flower+plant" target="_blank" rel="noopener">Google Images</a>
+              <a id="overview-google-lens" class="source-link-chip" href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens</a>
+            </div>
+          </div>
+        </div>
+
         <button id="speak-report-btn" class="btn-primary-warm full-w lg-btn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
@@ -251,14 +263,27 @@
         </div>
       </div>
 
-      <!-- Tab 3: Real-Time Online Research -->
+      <!-- Tab 3: Google Search & Real-Time Online Research -->
       <div id="tab-research" class="tab-content">
         <div class="card max-card research-header-card">
           <div>
-            <span class="info-label">Real-Time Internet Research</span>
-            <p class="research-meta" id="research-status-meta">Waiting for live research query...</p>
+            <span class="info-label">Google Search &amp; Live Botanical Research</span>
+            <p class="research-meta" id="research-status-meta">Waiting for live Google research query...</p>
           </div>
           <button id="refresh-research-btn" class="btn-accent-warm">Refresh Live</button>
+        </div>
+
+        <div id="google-results-card" class="card max-card">
+          <div class="card-title-row google-card-head">
+            <span class="section-label">Google Search Results</span>
+            <span class="engine-badge" id="google-mode-badge">Google Direct</span>
+          </div>
+          <div class="google-quick-actions google-tab-actions">
+            <a id="res-google-web-btn" class="source-link-chip" href="https://www.google.com/search?q=Red+Rose+plant+flower+care" target="_blank" rel="noopener">Open Google Search</a>
+            <a id="res-google-img-btn" class="source-link-chip" href="https://www.google.com/search?tbm=isch&amp;q=Red+Rose+flower+plant" target="_blank" rel="noopener">Open Google Images</a>
+            <a id="res-google-lens-btn" class="source-link-chip" href="https://lens.google.com/" target="_blank" rel="noopener">Open Google Lens</a>
+          </div>
+          <ul id="res-google-list" class="research-list" style="margin-top:10px;"></ul>
         </div>
 
         <div class="stats-grid-4">
@@ -424,9 +449,22 @@
         <label class="settings-label" for="api-proxy-input">Optional Proxy URL (only if browser blocks CORS)</label>
         <input type="url" id="api-proxy-input" placeholder="Leave blank inside Your-Planty.apk or Python app" />
 
+        <div class="settings-divider"></div>
+        <p class="settings-desc">
+          <strong>Google Search Engine (Optional Custom Search JSON API)</strong><br />
+          Gemini already uses official <strong>Google Search Grounding</strong> automatically. To also embed live Google Web results &amp; Google Images right inside the app (no CAPTCHAs), add your own Search API Key and Engine ID (<code>cx</code>) from <a href="https://programmablesearchengine.google.com/" target="_blank" rel="noopener">programmablesearchengine.google.com</a>.
+        </p>
+
+        <label class="settings-label" for="google-cse-key-input">Google Custom Search API Key (optional)</label>
+        <input type="password" id="google-cse-key-input" placeholder="AIza... (Custom Search JSON API Key)" autocomplete="off" />
+
+        <label class="settings-label" for="google-cse-cx-input">Google Search Engine ID / cx (optional)</label>
+        <input type="text" id="google-cse-cx-input" placeholder="e.g. 0123456789abcdef:ghijklmno" autocomplete="off" />
+
         <div class="settings-actions">
           <button id="save-settings-btn" class="btn-primary-warm">Save</button>
           <button id="test-api-btn" class="btn-accent-warm">Test Gemini Key</button>
+          <button id="test-google-cse-btn" class="btn-outline" type="button">Test Google Search</button>
           <button id="clear-settings-btn" class="btn-mini">Clear</button>
         </div>
         <p id="settings-status" class="settings-status"></p>

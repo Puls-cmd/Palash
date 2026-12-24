@@ -1,14 +1,18 @@
 /**
- * Your Planty — Fast 2D Plant Vision, Multi-Provider AI & 7-Tier Real Photo Engine
+ * Your Planty — Fast 2D Plant Vision, Google Search Engine & 7-Tier Real Photo Engine
  *
- * Recognition Stack:
- * 1) Auto-detected Vision AI (compressed max 800px JPEG, <150 KB for fast mobile scans):
- *    - OpenRouter Free Vision (sk-or-... -> openrouter/free + Nemotron VL :free)
- *    - Google Gemini Flash Free (AIza... -> gemini-2.5-flash / 2.0-flash / 1.5-flash)
- *    - xAI Grok Vision (xai-... -> grok-4.7 / grok-2-vision-latest)
+ * Search & Recognition Stack:
+ * 1) Google Search Engine:
+ *    - Official Google Search Grounding inside Gemini (AIza... -> tools: [{ google_search: {} }])
+ *    - Official Google Programmable Search Engine / Custom Search JSON API (optional key + cx)
+ *      for embedded Google Web results and Google Images photos
+ *    - Direct 1-tap Google Web / Google Images / Google Lens links
+ * 2) Vision AI (compressed max 800px JPEG for fast mobile scans):
+ *    - Google Gemini Flash (primary, AIza... -> gemini-2.5-flash / 2.0-flash / 1.5-flash)
+ *    - OpenRouter Free Vision (optional, sk-or-...)
+ *    - xAI Grok Vision (optional, xai-...)
  *    Uses native CapacitorHttp inside Your-Planty.apk to avoid WebView CORS blocks!
- * 2) 7-Tier Real Plant Photo Waterfall (Wikipedia -> Wiki Search -> iNaturalist -> Observations -> GBIF -> Commons)
- * 3) Fast local Canvas chlorophyll/chlorosis/necrosis health analyzer (~15ms, zero downloads)
+ * 3) Botanical Enrichment & Zero-Key Fallback (Wikipedia -> Wikidata -> iNaturalist -> GBIF -> Commons -> OpenAlex)
  */
 (function () {
   const SPECIMENS = [
@@ -363,6 +367,120 @@
     else localStorage.removeItem('planty_api_proxy_url');
   }
 
+  // Official Google Programmable Search Engine / Custom Search JSON API settings
+  function getGoogleCseKey() {
+    return (localStorage.getItem('planty_google_cse_key') || '').trim();
+  }
+
+  function setGoogleCseKey(key) {
+    if (key && key.trim()) localStorage.setItem('planty_google_cse_key', key.trim());
+    else localStorage.removeItem('planty_google_cse_key');
+  }
+
+  function getGoogleCseCx() {
+    return (localStorage.getItem('planty_google_cse_cx') || '').trim();
+  }
+
+  function setGoogleCseCx(cx) {
+    if (cx && cx.trim()) localStorage.setItem('planty_google_cse_cx', cx.trim());
+    else localStorage.removeItem('planty_google_cse_cx');
+  }
+
+  function hasGoogleCse() {
+    return Boolean(getGoogleCseKey() && getGoogleCseCx());
+  }
+
+  /**
+   * Build official Google Search URLs (Web, Images, Lens) for any plant/flower query
+   */
+  function buildGoogleUrls(query) {
+    const q = (query || '').trim() || 'plant';
+    return {
+      web: `https://www.google.com/search?q=${encodeURIComponent(q + ' plant flower care')}`,
+      images: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q + ' flower plant')}`,
+      lens: 'https://lens.google.com/',
+    };
+  }
+
+  const googleCseCache = new Map();
+
+  /**
+   * Official Google Custom Search JSON API (no HTML scraping, no CAPTCHAs).
+   * Returns web results when imageMode=false, or real image items when imageMode=true.
+   */
+  async function searchGoogleCSE(query, imageMode = false, num = 6) {
+    const cseKey = getGoogleCseKey();
+    const cseCx = getGoogleCseCx();
+    const q = (query || '').trim();
+    if (!cseKey || !cseCx || q.length < 2) return [];
+
+    const cacheKey = `${imageMode ? 'img' : 'web'}|${q.toLowerCase()}|${cseCx}`;
+    if (googleCseCache.has(cacheKey)) return googleCseCache.get(cacheKey);
+
+    const searchQuery = imageMode ? `${q} plant flower` : `${q} plant flower care`;
+    const params = new URLSearchParams({
+      key: cseKey,
+      cx: cseCx,
+      q: searchQuery,
+      num: String(Math.max(1, Math.min(10, num))),
+      safe: 'active',
+    });
+    if (imageMode) params.set('searchType', 'image');
+
+    const data = await safeFetchJson(`https://www.googleapis.com/customsearch/v1?${params.toString()}`, 8000);
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const mapped = items.map((item) => (imageMode
+      ? {
+          url: item.link || '',
+          thumb: item.image?.thumbnailLink || '',
+          title: item.title || 'Google Image',
+          source: 'Google Images',
+          contextUrl: item.image?.contextLink || '',
+        }
+      : {
+          label: String(item.title || 'Google Result').slice(0, 80),
+          snippet: String(item.snippet || ''),
+          url: item.link || '',
+          displayLink: item.displayLink || 'google.com',
+          source: 'Google Search',
+        })).filter((x) => x.url && /^https?:\/\//i.test(x.url));
+
+    if (mapped.length) googleCseCache.set(cacheKey, mapped);
+    return mapped;
+  }
+
+  async function testGoogleCseConnection() {
+    const key = getGoogleCseKey();
+    const cx = getGoogleCseCx();
+    if (!key || !cx) {
+      return { ok: false, message: 'Enter both Google Search API Key and Search Engine ID (cx).' };
+    }
+    const params = new URLSearchParams({ key, cx, q: 'Rosa chinensis flower', num: '1', safe: 'active' });
+    const url = `https://www.googleapis.com/customsearch/v1?${params.toString()}`;
+    try {
+      const nativeHttp = getNativeHttp();
+      let ok = false;
+      let status = 0;
+      let data = null;
+      if (nativeHttp) {
+        const resp = await nativeHttp.get({ url, headers: { 'Accept': 'application/json' } });
+        status = resp?.status || 0;
+        ok = status >= 200 && status < 300;
+        data = typeof resp?.data === 'string' ? JSON.parse(resp.data) : resp?.data;
+      } else {
+        const resp = await fetch(url);
+        status = resp.status;
+        ok = resp.ok;
+        data = await resp.json().catch(() => null);
+      }
+      if (!ok) return { ok: false, message: data?.error?.message || `Google CSE HTTP ${status}` };
+      const count = Array.isArray(data?.items) ? data.items.length : 0;
+      return { ok: true, message: `Google Search Engine connected (${count > 0 ? 'live results verified' : 'valid key/cx'}).` };
+    } catch (err) {
+      return { ok: false, message: err?.message || 'Could not reach Google Custom Search API.' };
+    }
+  }
+
   function getNativeHttp() {
     const cap = window.Capacitor;
     if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
@@ -517,16 +635,27 @@
     const primaryQuery = queries[0];
     const fallbackQuery = queries[1] || primaryQuery;
 
+    // Tier 0: Official Google Images (Custom Search JSON API) if configured — highest priority!
+    const googleImgTask = hasGoogleCse() ? searchGoogleCSE(primaryQuery, true, 6) : Promise.resolve([]);
+
     // Tier 1: Wikipedia REST Summary (prefer verified thumbnail first so small images never 404 on /960px-!)
-    await Promise.all(queries.slice(0, 2).map(async (q) => {
-      const data = await safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
-      if (!data || data.type === 'disambiguation') return;
-      const thumb = data?.thumbnail?.source;
-      const orig = data?.originalimage?.source;
-      const title = data?.title || q;
-      if (thumb) addCandidate(candidates, seen, thumb, 'Wikipedia Photo', 98, title);
-      if (orig) addCandidate(candidates, seen, orig, 'Wikipedia Photo', 95, title);
-    }));
+    await Promise.all([
+      googleImgTask.then((gImgs) => {
+        gImgs.forEach((gi) => {
+          if (gi.url && /^https:\/\//i.test(gi.url)) addCandidate(candidates, seen, gi.url, 'Google Images', 100, gi.title);
+          if (gi.thumb && /^https:\/\//i.test(gi.thumb)) addCandidate(candidates, seen, gi.thumb, 'Google Images', 96, gi.title);
+        });
+      }),
+      ...queries.slice(0, 2).map(async (q) => {
+        const data = await safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
+        if (!data || data.type === 'disambiguation') return;
+        const thumb = data?.thumbnail?.source;
+        const orig = data?.originalimage?.source;
+        const title = data?.title || q;
+        if (thumb) addCandidate(candidates, seen, thumb, 'Wikipedia Photo', 98, title);
+        if (orig) addCandidate(candidates, seen, orig, 'Wikipedia Photo', 95, title);
+      }),
+    ]);
 
     // Tier 2: Wikipedia Fuzzy Search + PageImages (catches typos, synonyms & rare common names)
     const wikiSearchTasks = [
@@ -851,10 +980,16 @@
             // Filter out Gemini 2.5 thinking parts (p.thought === true) so JSON parsing stays clean!
             const text = (cand?.content?.parts || []).filter((p) => !p.thought && p.text).map((p) => p.text).join('\n').trim();
             const groundingLinks = (cand?.groundingMetadata?.groundingChunks || [])
-              .slice(0, 4)
+              .slice(0, 6)
               .map((c) => c?.web)
               .filter((w) => w?.uri)
-              .map((w) => ({ label: w.title || 'Google Source', url: w.uri }));
+              .map((w) => ({
+                label: w.title || 'Google Search Result',
+                url: w.uri,
+                snippet: '',
+                displayLink: (() => { try { return new URL(w.uri).hostname; } catch { return 'google.com'; } })(),
+                source: 'Google Search Grounding',
+              }));
             if (text) return { text, error: null, model: `Gemini (${model})${groundingLinks.length ? ' + Google Search' : ''}`, groundingLinks };
           } catch (err) {
             lastErr = !nativeHttp
@@ -955,7 +1090,10 @@
             image: compactDataUrl,
             lang: langName,
             apiKey: getGrokKey(),
+            geminiModel: getGeminiModel(),
             grokModel: getGrokModel(),
+            cseKey: getGoogleCseKey(),
+            cseCx: getGoogleCseCx(),
           }),
         });
         if (pyRes.ok) {
@@ -987,7 +1125,7 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
   "temp": "temperature and humidity range",
   "nurtureSteps": ["step 1", "step 2", "step 3", "step 4"]
 }`;
-      const { text: raw, error: apiError, model: usedModel } = await callGrok(prompt, compactDataUrl, true);
+      const { text: raw, error: apiError, model: usedModel, groundingLinks } = await callGrok(prompt, compactDataUrl, true);
       if (raw) {
         const parsed = extractJsonObject(raw);
         if (parsed && (parsed.commonName || parsed.scientificName)) {
@@ -1000,6 +1138,9 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
           parsed.nurtureSteps = Array.isArray(parsed.nurtureSteps) && parsed.nurtureSteps.length ? parsed.nurtureSteps : ['Check soil moisture before watering.', 'Provide bright indirect light.', 'Inspect leaves weekly for pests.'];
           parsed.uploadedPhoto = compactDataUrl;
           parsed.photoSource = `Captured (${usedModel || 'AI Vision'})`;
+          if (Array.isArray(groundingLinks) && groundingLinks.length) {
+            parsed.googleResults = groundingLinks;
+          }
           return parsed;
         }
         // Plain-text rescue if a free model ignored JSON formatting
@@ -1066,14 +1207,14 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
       commonName: isFlowering ? 'Flowering Plant' : isLowGreen ? 'Succulent / Woody Plant' : 'Broadleaf Foliage Plant',
       scientificName: aiErrorReason ? `API Error: ${aiErrorReason}` : 'API Key Required for Exact Species Name',
       family: 'Fast 2D Health Scan',
-      origin: 'Open Settings to add a free OpenRouter (sk-or-...) or Gemini (AIza...) key for exact species identification.',
+      origin: 'Open Settings to add a free Google Gemini (AIza...) key for exact species identification.',
       healthScore: metrics.healthScore,
       conditionStatus,
       conditionTitle,
       conditionDetail,
       description: aiErrorReason
         ? `Could not reach Vision AI (${aiErrorReason}). Showing instant 2D pixel chlorophyll health analysis.`
-        : 'Your Planty measured chlorophyll health locally in milliseconds. For exact naming of any plant photo you capture, add a free OpenRouter (sk-or-...) or Google Gemini (AIza...) key in Settings — or type the plant name in the Search bar above.',
+        : 'Your Planty measured chlorophyll health locally in milliseconds. For exact naming of any plant photo you capture, add a free Google Gemini (AIza...) key in Settings — or search any flower on Google using the bar above.',
       safety: {
         safe: true,
         title: 'Species Unconfirmed — Handle Safely',
@@ -1084,8 +1225,8 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
       soil: 'Well-draining, aerated potting mix.',
       temp: '18°C–28°C with balanced ambient humidity.',
       nurtureSteps: [
-        'Tap Settings and paste a free OpenRouter (sk-or-...) or Google Gemini (AIza...) key, then tap Re-scan.',
-        'Or search the plant name in the top bar to load real Wikipedia/iNaturalist/GBIF records.',
+        'Tap Settings and paste a free Google Gemini (AIza...) key for Google-grounded naming, then tap Re-scan.',
+        'Or search the plant name above via Google Search and botanical registries.',
         'Check pot drainage holes and remove damaged or yellowing leaves.',
         'Retake photo in bright daylight with one leaf or flower filling the frame.'
       ],
@@ -1103,10 +1244,15 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
     const q = (query || '').trim();
     if (!q) return null;
 
-    // 0. If served by our Python Flask backend, use server-side multi-source flower research!
+    // 0. If served by our Python Flask backend, use server-side Google CSE + botanical flower research!
     if (!skipGrok && await checkPythonBackend()) {
       try {
-        const pyRes = await fetch(`/api/research?q=${encodeURIComponent(q)}`);
+        const pyHeaders = {};
+        if (getGoogleCseKey() && getGoogleCseCx()) {
+          pyHeaders['X-Google-CSE-Key'] = getGoogleCseKey();
+          pyHeaders['X-Google-CSE-CX'] = getGoogleCseCx();
+        }
+        const pyRes = await fetch(`/api/research?q=${encodeURIComponent(q)}`, { headers: pyHeaders });
         if (pyRes.ok) {
           const data = await pyRes.json();
           if (data && data.commonName) return data;
@@ -1117,8 +1263,11 @@ Reply ONLY with a single JSON object in ${langName} with these exact keys (no ma
     // 1. Resolve regional/common flower names (e.g. "gudhal" -> "Hibiscus rosa-sinensis", "kadupul" -> "Epiphyllum oxypetalum")
     const resolvedQ = resolveFlowerAlias(q);
 
+    // Run official Google Custom Search in parallel if configured
+    const googleWebPromise = hasGoogleCse() ? searchGoogleCSE(q, false, 6) : Promise.resolve([]);
+
     if (!skipGrok && getGrokKey()) {
-      const prompt = `Search your botanical knowledge (and Google Search if available) for the plant or flower "${q}" (possible latin: "${resolvedQ}").
+      const prompt = `Search Google and your botanical knowledge for the plant or flower "${q}" (possible latin: "${resolvedQ}").
 Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
 {
   "commonName": "string",
@@ -1138,11 +1287,13 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
   "temp": "temperature and humidity",
   "nurtureSteps": ["step 1", "step 2", "step 3", "step 4"]
 }`;
-      const { text: raw } = await callGrok(prompt, null, true);
+      const { text: raw, groundingLinks } = await callGrok(prompt, null, true);
       if (raw) {
         const parsed = extractJsonObject(raw);
         if (parsed && (parsed.commonName || parsed.scientificName)) {
+          const googleHits = await googleWebPromise;
           parsed.rawQuery = q;
+          parsed.googleResults = [...googleHits, ...(groundingLinks || [])].slice(0, 8);
           return parsed;
         }
       }
@@ -1152,13 +1303,17 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     const local = SPECIMENS.find(
       (s) => s.commonName.toLowerCase() === q.toLowerCase() || s.scientificName.toLowerCase() === q.toLowerCase() || s.scientificName.toLowerCase() === resolvedQ.toLowerCase()
     );
-    if (local) return { ...local, rawQuery: q };
+    if (local) {
+      const googleHits = await googleWebPromise;
+      return { ...local, rawQuery: q, googleResults: googleHits };
+    }
 
     let wikiData = null;
     let gbifData = null;
     let inatTaxon = null;
 
-    const [wdRaw, wsRaw, wikidataRaw, gbifRaw, inatRaw] = await Promise.all([
+    const [googleHits, wdRaw, wsRaw, wikidataRaw, gbifRaw, inatRaw] = await Promise.all([
+      googleWebPromise,
       safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(resolvedQ)}`),
       safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' flower plant species')}&gsrlimit=6&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail|original&pithumbsize=960&format=json&origin=*`),
       safeFetchJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=en&limit=4&format=json&origin=*`),
@@ -1194,7 +1349,7 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     const family = (gbifData && gbifData.family) || (inatTaxon && inatTaxon.iconic_taxon_name) || 'Plantae';
     const botanicalWd = (wikidataRaw?.search || []).find((e) => isBotanicalText(e?.description || ''));
     const wdDesc = botanicalWd?.description || '';
-    const desc = wikiData?.extract || wdDesc || `${inatTaxon?.preferred_common_name || q} (${sciName}) is a plant species cataloged in global botanical registries.`;
+    const desc = wikiData?.extract || wdDesc || googleHits?.[0]?.snippet || `${inatTaxon?.preferred_common_name || q} (${sciName}) is a plant species cataloged in global botanical registries.`;
     const lowerDesc = desc.toLowerCase();
 
     let archetype = 'tropical';
@@ -1242,6 +1397,7 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
         'Fertilize lightly during active spring and summer growth.'
       ],
       rawQuery: q,
+      googleResults: googleHits || [],
       thumbnailUrl: realPhotoUrl,
       fallbackThumbnailUrl: fallbackPhotoUrl,
       photoCandidates,
@@ -1250,12 +1406,10 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
   }
 
   /**
-   * Real-Time Multi-Source Web Research Engine (100% Free, No Key Needed!)
-   * Queries live internet APIs in parallel for ANY plant species:
-   * - Wikipedia REST & Search (live summary + article link)
-   * - GBIF Species Match + Occurrences (full taxonomy, total records, live countries)
-   * - iNaturalist Taxa + Recent Wild Sightings (global count, conservation status, recent locations)
-   * - OpenAlex Scientific Works (peer-reviewed research papers + DOIs)
+   * Real-Time Google Search & Botanical Research Engine
+   * Priority:
+   * 1) Official Google Custom Search JSON API (key + cx) & Gemini Google Search Grounding
+   * 2) Wikipedia REST, GBIF Taxa/Occurrences, iNaturalist Wild Sightings, OpenAlex Scientific Works
    */
   const liveResearchCache = new Map();
 
@@ -1266,23 +1420,46 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
       ? rawSci
       : (plant?.rawQuery || common);
     const query = resolveFlowerAlias(candidate);
+    const cleanSci = query;
 
     if (!query || query.length < 2) return null;
-    const cacheKey = query.toLowerCase();
+    const cacheKey = `${query.toLowerCase()}|${getGoogleCseCx() ? 'cse' : 'nocse'}`;
     if (!forceRefresh && liveResearchCache.has(cacheKey)) {
-      return liveResearchCache.get(cacheKey);
+      const cached = liveResearchCache.get(cacheKey);
+      if (Array.isArray(plant?.googleResults) && plant.googleResults.length && !cached.googleResults?.length) {
+        return { ...cached, googleResults: plant.googleResults };
+      }
+      return cached;
     }
 
-    const [wikiSum, gbifMatch, inatTaxa, openAlex] = await Promise.all([
+    const [googleHits, wikiSum, gbifRaw, inatTaxa, openAlex] = await Promise.all([
+      hasGoogleCse() ? searchGoogleCSE(plant?.rawQuery || common || query, false, 6) : Promise.resolve([]),
       safeFetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`),
       safeFetchJson(`https://api.gbif.org/v1/species/match?name=${encodeURIComponent(query)}&kingdom=Plantae`),
       safeFetchJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&iconic_taxa=Plantae&per_page=1&is_active=true`),
       safeFetchJson(`https://api.openalex.org/works?search=${encodeURIComponent(query + ' plant')}&per-page=3&sort=relevance_score:desc`)
     ]);
 
+    const gbifMatch = isGoodGbifMatch(gbifRaw) ? gbifRaw : null;
     const taxonKey = gbifMatch?.usageKey || gbifMatch?.speciesKey || null;
     const inatTaxon = inatTaxa?.results?.[0] || null;
     const inatId = inatTaxon?.id || null;
+
+    // Merge official Google CSE results with any Gemini Google Search grounding links already attached
+    const existingGoogle = Array.isArray(plant?.googleResults) ? plant.googleResults : [];
+    const googleSeen = new Set();
+    const googleResults = [];
+    [...googleHits, ...existingGoogle].forEach((g) => {
+      if (!g?.url || googleSeen.has(g.url)) return;
+      googleSeen.add(g.url);
+      googleResults.push({
+        label: g.label || 'Google Search Result',
+        snippet: g.snippet || '',
+        url: g.url,
+        displayLink: g.displayLink || (() => { try { return new URL(g.url).hostname; } catch { return 'google.com'; } })(),
+        source: g.source || 'Google Search',
+      });
+    });
 
     // Fetch live global occurrence records & recent wild sightings in parallel
     const [gbifOcc, inatObs] = await Promise.all([
@@ -1332,10 +1509,12 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
       ? inatTaxon.conservation_status.status_name.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())
       : (inatTaxon?.threatened ? 'Threatened' : 'Not Listed / Common');
 
-    const cleanSci = query;
+    const googleUrls = buildGoogleUrls(common || query);
     const sources = [
-      { label: 'Google Search', url: `https://www.google.com/search?q=${encodeURIComponent(query + ' flower plant care')}` },
-      { label: 'Google Images', url: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query + ' flower plant')}` },
+      { label: 'Google Search', url: googleUrls.web },
+      { label: 'Google Images', url: googleUrls.images },
+      { label: 'Google Lens', url: googleUrls.lens },
+      ...googleResults.slice(0, 3).map((g) => ({ label: g.label.slice(0, 42), url: g.url })),
       { label: 'Wikipedia', url: wikiUrl },
       { label: 'iNaturalist', url: inatId ? `https://www.inaturalist.org/taxa/${inatId}` : `https://www.inaturalist.org/search?q=${encodeURIComponent(query)}` },
       { label: 'GBIF Database', url: taxonKey ? `https://www.gbif.org/species/${taxonKey}` : `https://www.gbif.org/species/search?q=${encodeURIComponent(query)}` },
@@ -1344,15 +1523,24 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
     ];
 
     let activeSourcesCount = 0;
+    if (googleResults.length) activeSourcesCount++;
     if (wikiSum?.extract) activeSourcesCount++;
     if (gbifMatch?.usageKey) activeSourcesCount++;
     if (inatTaxon?.id) activeSourcesCount++;
     if (papers.length) activeSourcesCount++;
     if (sightings.length) activeSourcesCount++;
 
+    const searchEngineMode = googleHits.length
+      ? 'Google Custom Search'
+      : (existingGoogle.length ? 'Gemini Google Grounding' : (hasGoogleCse() ? 'Google Search (Empty Hit)' : 'Google Direct + Botanical DB'));
+
     const result = {
       query,
       updatedAt: new Date().toLocaleTimeString(),
+      searchEngine: 'Google',
+      searchEngineMode,
+      googleUrls,
+      googleResults,
       onlineSources: activeSourcesCount,
       liveExtract: (wikiSum && wikiSum.type !== 'disambiguation' && wikiSum.extract) ? wikiSum.extract : null,
       gbifCount: typeof gbifOcc?.count === 'number' ? gbifOcc.count : null,
@@ -1371,17 +1559,22 @@ Respond ONLY with valid JSON (no markdown fences) in ${langName} with keys:
   }
 
   /**
-   * Real-time web snippet lookup specifically for grounding Talking AI answers (Live RAG)
+   * Real-time Google + botanical web snippet lookup for grounding Talking AI answers (Live RAG)
    */
   async function fetchLiveWebSnippets(question, plant) {
     const searchTopic = `${plant?.commonName || ''} ${question}`.trim();
-    const [wikiQ, oaQ] = await Promise.all([
+    const [googleHits, wikiQ, oaQ] = await Promise.all([
+      hasGoogleCse() ? searchGoogleCSE(searchTopic, false, 3) : Promise.resolve([]),
       safeFetchJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(searchTopic)}&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&exchars=320&format=json&origin=*`, 5000),
       safeFetchJson(`https://api.openalex.org/works?search=${encodeURIComponent(searchTopic)}&per-page=2&sort=relevance_score:desc`, 5000),
     ]);
 
     const snippets = [];
     const links = [];
+    googleHits.slice(0, 3).forEach((g) => {
+      if (g?.snippet) snippets.push(`[Google: ${g.label}] ${g.snippet}`);
+      if (g?.url) links.push({ label: g.label.slice(0, 38), url: g.url });
+    });
     const pages = Object.values(wikiQ?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
     pages.slice(0, 2).forEach((p) => {
       if (p?.extract) {
@@ -1466,6 +1659,14 @@ Answer concisely (2–4 clear sentences suitable for spoken audio, plain text wi
     setGeminiModel,
     getApiProxyUrl,
     setApiProxyUrl,
+    getGoogleCseKey,
+    setGoogleCseKey,
+    getGoogleCseCx,
+    setGoogleCseCx,
+    hasGoogleCse,
+    buildGoogleUrls,
+    searchGoogleCSE,
+    testGoogleCseConnection,
     detectProvider,
     testGrokConnection,
     compressImageForAI,

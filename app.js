@@ -34,6 +34,7 @@
   const simWater = document.getElementById('sim-water');
   const globalSearchInput = document.getElementById('global-plant-search');
   const globalSearchBtn = document.getElementById('global-search-btn');
+  const googleWebSearchBtn = document.getElementById('google-web-search-btn');
 
   const stageRealPhoto = document.getElementById('stage-real-photo');
   const stagePhotoLoading = document.getElementById('stage-photo-loading');
@@ -50,6 +51,14 @@
   const onlineStatusPill = document.getElementById('online-status-pill');
   const onlineStatusText = document.getElementById('online-status-text');
   const researchStatusMeta = document.getElementById('research-status-meta');
+  const googleModeBadge = document.getElementById('google-mode-badge');
+  const resGoogleList = document.getElementById('res-google-list');
+  const resGoogleWebBtn = document.getElementById('res-google-web-btn');
+  const resGoogleImgBtn = document.getElementById('res-google-img-btn');
+  const resGoogleLensBtn = document.getElementById('res-google-lens-btn');
+  const overviewGoogleWeb = document.getElementById('overview-google-web');
+  const overviewGoogleImages = document.getElementById('overview-google-images');
+  const overviewGoogleLens = document.getElementById('overview-google-lens');
   const resGbifCount = document.getElementById('res-gbif-count');
   const resInatCount = document.getElementById('res-inat-count');
   const resConservation = document.getElementById('res-conservation');
@@ -69,15 +78,64 @@
   window.addEventListener('offline', updateOnlineBadge);
   updateOnlineBadge();
 
+  function syncGoogleQuickLinks(query) {
+    const urls = window.FloraEngine.buildGoogleUrls(query);
+    if (overviewGoogleWeb) overviewGoogleWeb.href = urls.web;
+    if (overviewGoogleImages) overviewGoogleImages.href = urls.images;
+    if (overviewGoogleLens) overviewGoogleLens.href = urls.lens;
+    if (resGoogleWebBtn) resGoogleWebBtn.href = urls.web;
+    if (resGoogleImgBtn) resGoogleImgBtn.href = urls.images;
+    if (resGoogleLensBtn) resGoogleLensBtn.href = urls.lens;
+  }
+
   let activeResearchToken = 0;
   function renderLiveResearch(data) {
+    const fallbackQuery = currentPlant?.rawQuery || currentPlant?.commonName || 'plant';
+    syncGoogleQuickLinks(data?.query || fallbackQuery);
+
     if (!data) {
       researchStatusMeta.textContent = navigator.onLine
-        ? 'Live research unavailable for this specimen.'
-        : 'Offline — connect to the internet for real-time research.';
+        ? 'Live Google & botanical research unavailable for this specimen.'
+        : 'Offline — connect to the internet for real-time Google research.';
       return;
     }
-    researchStatusMeta.textContent = `${data.onlineSources} live internet sources • Updated ${data.updatedAt}`;
+    const modeLabel = data.searchEngineMode || 'Google Direct';
+    if (googleModeBadge) googleModeBadge.textContent = modeLabel;
+    researchStatusMeta.textContent = `Search Engine: Google (${modeLabel}) • ${data.onlineSources} live sources • ${data.updatedAt}`;
+
+    if (resGoogleList) {
+      resGoogleList.innerHTML = '';
+      const gList = Array.isArray(data.googleResults) ? data.googleResults : [];
+      if (gList.length) {
+        gList.forEach((g) => {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = g.url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = g.label || 'Google Search Result';
+          li.appendChild(a);
+          if (g.snippet) {
+            const p = document.createElement('div');
+            p.textContent = g.snippet;
+            p.style.marginTop = '3px';
+            p.style.color = '#c8a892';
+            li.appendChild(p);
+          }
+          const small = document.createElement('small');
+          small.textContent = `${g.source || 'Google Search'}${g.displayLink ? ' • ' + g.displayLink : ''}`;
+          li.appendChild(small);
+          resGoogleList.appendChild(li);
+        });
+      } else {
+        const li = document.createElement('li');
+        li.textContent = window.FloraEngine.hasGoogleCse()
+          ? 'No embedded Google Custom Search hits returned for this query — tap "Open Google Search" above.'
+          : 'Tap "Open Google Search" or "Open Google Images" above, or add a Gemini key / Google CSE (key + cx) in Settings for live embedded Google results.';
+        resGoogleList.appendChild(li);
+      }
+    }
+
     resGbifCount.textContent = typeof data.gbifCount === 'number' ? data.gbifCount.toLocaleString() : 'N/A';
     resInatCount.textContent = typeof data.inatCount === 'number' ? data.inatCount.toLocaleString() : 'N/A';
     resConservation.textContent = data.conservation || '—';
@@ -147,7 +205,9 @@
 
   async function runLiveResearchForPlant(plant, forceRefresh = false) {
     const token = ++activeResearchToken;
-    researchStatusMeta.textContent = `Searching Wikipedia, GBIF, iNaturalist & OpenAlex for ${plant.commonName}...`;
+    syncGoogleQuickLinks(plant.rawQuery || plant.commonName || plant.scientificName);
+    researchStatusMeta.textContent = `Searching Google, Wikipedia, GBIF, iNaturalist & OpenAlex for ${plant.commonName}...`;
+    if (resGoogleList) resGoogleList.innerHTML = '<li>Fetching live Google results...</li>';
     resSightingsList.innerHTML = '<li>Fetching live wild sightings...</li>';
     resPapersList.innerHTML = '<li>Fetching peer-reviewed papers...</li>';
     const data = await window.FloraEngine.researchPlantLive(plant, forceRefresh);
@@ -164,6 +224,8 @@
   const apiKeyInput = document.getElementById('api-key-input');
   const geminiModelInput = document.getElementById('gemini-model-input');
   const apiProxyInput = document.getElementById('api-proxy-input');
+  const googleCseKeyInput = document.getElementById('google-cse-key-input');
+  const googleCseCxInput = document.getElementById('google-cse-cx-input');
   const engineModePill = document.getElementById('engine-mode-pill');
   const installModal = document.getElementById('install-modal');
 
@@ -331,6 +393,7 @@
     });
 
     loadRealPhotoForPlant(plant);
+    syncGoogleQuickLinks(plant.rawQuery || plant.commonName || plant.scientificName);
     runLiveResearchForPlant(plant, false);
     if (speakNow) speakCurrentReport();
   }
@@ -594,6 +657,11 @@
   globalSearchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') lookupAndDisplay(globalSearchInput.value);
   });
+  googleWebSearchBtn?.addEventListener('click', () => {
+    const q = (globalSearchInput.value || currentPlant?.commonName || 'plant').trim();
+    const urls = window.FloraEngine.buildGoogleUrls(q);
+    window.open(urls.web, '_blank', 'noopener');
+  });
 
   // 9. Lightweight 2D Photo View Tuning Sliders
   function applyPhotoFilters() {
@@ -692,12 +760,14 @@
     voiceIconOff.classList.toggle('hidden', next);
   });
 
-  // 11. Settings Modal (Google Gemini Primary Vision + Google Search Grounding)
+  // 11. Settings Modal (Google Gemini Primary Vision + Google Search Engine)
   function updateEnginePill() {
     const prov = window.FloraEngine.detectProvider();
-    if (prov === 'gemini') engineModePill.textContent = 'Gemini Vision Active';
-    else if (prov === 'openrouter') engineModePill.textContent = 'OpenRouter Active';
-    else if (prov === 'grok') engineModePill.textContent = 'Grok Active';
+    const cse = window.FloraEngine.hasGoogleCse();
+    if (prov === 'gemini') engineModePill.textContent = cse ? 'Gemini + Google CSE' : 'Gemini + Google';
+    else if (prov === 'openrouter') engineModePill.textContent = cse ? 'OpenRouter + Google' : 'OpenRouter Active';
+    else if (prov === 'grok') engineModePill.textContent = cse ? 'Grok + Google' : 'Grok Active';
+    else if (cse) engineModePill.textContent = 'Google CSE Active';
     else engineModePill.textContent = 'Add Gemini Key';
   }
 
@@ -705,6 +775,8 @@
     apiKeyInput.value = window.FloraEngine.getGrokKey();
     geminiModelInput.value = window.FloraEngine.getGeminiModel();
     apiProxyInput.value = window.FloraEngine.getApiProxyUrl();
+    if (googleCseKeyInput) googleCseKeyInput.value = window.FloraEngine.getGoogleCseKey();
+    if (googleCseCxInput) googleCseCxInput.value = window.FloraEngine.getGoogleCseCx();
     document.getElementById('settings-status').textContent = '';
     settingsModal.classList.remove('hidden');
   }
@@ -717,16 +789,20 @@
     window.FloraEngine.setGrokKey(apiKeyInput.value);
     window.FloraEngine.setGeminiModel(geminiModelInput.value);
     window.FloraEngine.setApiProxyUrl(apiProxyInput.value);
+    window.FloraEngine.setGoogleCseKey(googleCseKeyInput?.value || '');
+    window.FloraEngine.setGoogleCseCx(googleCseCxInput?.value || '');
     updateEnginePill();
     const status = document.getElementById('settings-status');
     status.style.color = '#8be04e';
-    status.textContent = 'Saved. Tap "Test Gemini Key" to verify connection.';
+    status.textContent = 'Saved. Tap "Test Gemini Key" or "Test Google Search" to verify.';
   });
 
   document.getElementById('test-api-btn')?.addEventListener('click', async () => {
     window.FloraEngine.setGrokKey(apiKeyInput.value);
     window.FloraEngine.setGeminiModel(geminiModelInput.value);
     window.FloraEngine.setApiProxyUrl(apiProxyInput.value);
+    window.FloraEngine.setGoogleCseKey(googleCseKeyInput?.value || '');
+    window.FloraEngine.setGoogleCseCx(googleCseCxInput?.value || '');
     updateEnginePill();
     const status = document.getElementById('settings-status');
     status.style.color = '#ffd166';
@@ -736,15 +812,31 @@
     status.textContent = res.message;
   });
 
-  document.getElementById('clear-settings-btn').addEventListener('click', () => {
-    apiKeyInput.value = '';
-    apiProxyInput.value = '';
-    window.FloraEngine.setGrokKey('');
-    window.FloraEngine.setApiProxyUrl('');
+  document.getElementById('test-google-cse-btn')?.addEventListener('click', async () => {
+    window.FloraEngine.setGoogleCseKey(googleCseKeyInput?.value || '');
+    window.FloraEngine.setGoogleCseCx(googleCseCxInput?.value || '');
     updateEnginePill();
     const status = document.getElementById('settings-status');
     status.style.color = '#ffd166';
-    status.textContent = 'Key cleared.';
+    status.textContent = 'Testing Google Custom Search Engine...';
+    const res = await window.FloraEngine.testGoogleCseConnection();
+    status.style.color = res.ok ? '#8be04e' : '#ff5e3a';
+    status.textContent = res.message;
+  });
+
+  document.getElementById('clear-settings-btn').addEventListener('click', () => {
+    apiKeyInput.value = '';
+    apiProxyInput.value = '';
+    if (googleCseKeyInput) googleCseKeyInput.value = '';
+    if (googleCseCxInput) googleCseCxInput.value = '';
+    window.FloraEngine.setGrokKey('');
+    window.FloraEngine.setApiProxyUrl('');
+    window.FloraEngine.setGoogleCseKey('');
+    window.FloraEngine.setGoogleCseCx('');
+    updateEnginePill();
+    const status = document.getElementById('settings-status');
+    status.style.color = '#ffd166';
+    status.textContent = 'All keys cleared.';
   });
 
   // 12. PWA Support (Hidden inside native Android APK)

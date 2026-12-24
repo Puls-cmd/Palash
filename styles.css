@@ -118,6 +118,39 @@ html, body {
 
 .global-search-wrap input::placeholder { color: var(--text-dim); }
 
+.btn-google-chip {
+  background: #2c1910;
+  color: var(--solar-gold);
+  border: 1px solid var(--border-warm);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.btn-google-chip:hover { border-color: var(--amber); }
+
+.google-quick-card { padding: 12px 14px; }
+.google-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.google-engine-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: 0.03em;
+}
+.google-quick-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.google-card-head { flex-wrap: wrap; gap: 8px; }
+.google-tab-actions { margin-top: 2px; }
+
 .top-center-controls { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
 
 .online-pill {
@@ -829,7 +862,9 @@ button { font-family: var(--font-body); }
 .settings-desc code { font-family: var(--font-mono); color: var(--amber); font-size: 0.8em; }
 .settings-label { display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 5px; color: var(--text-main); }
 
-#api-key-input, #gemini-model-input, #api-proxy-input {
+.settings-divider { height: 1px; background: var(--border-warm); margin: 6px 0 12px; }
+
+#api-key-input, #gemini-model-input, #api-proxy-input, #google-cse-key-input, #google-cse-cx-input {
   width: 100%;
   padding: 10px 12px;
   border-radius: 9px;

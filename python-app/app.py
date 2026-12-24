@@ -325,26 +325,55 @@ def resolve_api_key(provided: str | None = None) -> str:
     ).strip()
 
 
-def google_custom_search(query: str) -> list[dict[str, str]]:
-    """Optional official Google Custom Search JSON API (no CAPTCHAs, official Google results)."""
-    cse_key = os.getenv("GOOGLE_CSE_API_KEY", "").strip()
-    cse_cx = os.getenv("GOOGLE_CSE_CX", "").strip()
-    if not cse_key or not cse_cx:
+def google_custom_search(
+    query: str,
+    cse_key: str | None = None,
+    cse_cx: str | None = None,
+    image_search: bool = False,
+    num: int = 6,
+) -> list[dict[str, str]]:
+    """Official Google Custom Search JSON API (web or image search, zero HTML scraping)."""
+    key = (cse_key or os.getenv("GOOGLE_CSE_API_KEY") or "").strip()
+    cx = (cse_cx or os.getenv("GOOGLE_CSE_CX") or "").strip()
+    if not key or not cx or not (query or "").strip():
         return []
-    data = safe_get_json(
-        "https://www.googleapis.com/customsearch/v1",
-        params={"key": cse_key, "cx": cse_cx, "q": f"{query} plant flower", "num": 4},
-    )
+    params: dict[str, Any] = {
+        "key": key,
+        "cx": cx,
+        "q": f"{query.strip()} plant flower" if image_search else f"{query.strip()} plant flower care",
+        "num": max(1, min(10, num)),
+        "safe": "active",
+    }
+    if image_search:
+        params["searchType"] = "image"
+    data = safe_get_json("https://www.googleapis.com/customsearch/v1", params=params)
     items = (data or {}).get("items") or []
-    return [
-        {
-            "label": item.get("title", "Google Result")[:55],
-            "snippet": item.get("snippet", ""),
-            "url": item.get("link", ""),
-        }
-        for item in items
-        if item.get("link")
-    ]
+    results: list[dict[str, str]] = []
+    for item in items:
+        link = item.get("link") or ""
+        if not link.startswith(("http://", "https://")):
+            continue
+        if image_search:
+            img_meta = item.get("image") or {}
+            results.append(
+                {
+                    "url": link,
+                    "thumb": img_meta.get("thumbnailLink") or "",
+                    "title": (item.get("title") or "Google Image")[:70],
+                    "source": "Google Images",
+                }
+            )
+        else:
+            results.append(
+                {
+                    "label": (item.get("title") or "Google Result")[:80],
+                    "snippet": item.get("snippet") or "",
+                    "url": link,
+                    "displayLink": item.get("displayLink") or "google.com",
+                    "source": "Google Search",
+                }
+            )
+    return results
 
 
 def call_ai_provider(
@@ -353,6 +382,7 @@ def call_ai_provider(
     image_data_url: str | None = None,
     use_google_grounding: bool = True,
     grok_model: str = "grok-4.7",
+    gemini_model: str = "gemini-2.5-flash",
 ) -> dict[str, Any]:
     provider = detect_provider(api_key)
     if provider == "none":
@@ -369,7 +399,8 @@ def call_ai_provider(
             parts.append({"inline_data": {"mime_type": mime, "data": b64}})
 
         last_err = "Gemini API request failed"
-        for model in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+        gemini_models = list(dict.fromkeys([gemini_model or "gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]))
+        for model in gemini_models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             for enable_search in ([True, False] if use_google_grounding else [False]):
                 payload: dict[str, Any] = {
@@ -390,10 +421,19 @@ def call_ai_provider(
                     text_parts = (cand.get("content") or {}).get("parts") or []
                     text = "\n".join(p.get("text", "") for p in text_parts if not p.get("thought") and p.get("text")).strip()
                     chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
-                    for c in chunks[:5]:
+                    for c in chunks[:6]:
                         web = c.get("web") or {}
-                        if web.get("uri"):
-                            grounding_links.append({"label": web.get("title") or "Google Source", "url": web["uri"]})
+                        uri = web.get("uri") or ""
+                        if uri:
+                            grounding_links.append(
+                                {
+                                    "label": web.get("title") or "Google Search Result",
+                                    "snippet": "",
+                                    "url": uri,
+                                    "displayLink": urlparse(uri).hostname or "google.com",
+                                    "source": "Google Search Grounding",
+                                }
+                            )
                     if text:
                         suffix = " + Google Search" if grounding_links else ""
                         return {"text": text, "error": None, "model": f"Gemini ({model}){suffix}", "groundingLinks": grounding_links}
@@ -468,13 +508,19 @@ def resolve_plant_query(raw_query: str) -> tuple[str, str]:
     return q, q
 
 
-def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
-    """Comprehensive live internet research & 7-tier real flower/plant photo finder."""
+def research_plant_and_photos(
+    raw_query: str,
+    cse_key: str | None = None,
+    cse_cx: str | None = None,
+) -> dict[str, Any]:
+    """Google-first live internet research & 8-tier real flower/plant photo finder."""
     resolved, original = resolve_plant_query(raw_query)
     if not resolved:
         return {"error": "Empty query"}
 
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        f_google = pool.submit(google_custom_search, original, cse_key, cse_cx, False, 6)
+        f_google_img = pool.submit(google_custom_search, original, cse_key, cse_cx, True, 6)
         f_wiki_sum = pool.submit(safe_get_json, f"https://en.wikipedia.org/api/rest_v1/page/summary/{quote(resolved)}")
         f_wiki_search = pool.submit(
             safe_get_json,
@@ -524,15 +570,15 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
                 "origin": "*",
             },
         )
-        f_google = pool.submit(google_custom_search, original)
 
+        google_hits = f_google.result()
+        google_img_hits = f_google_img.result()
         wiki_sum = f_wiki_sum.result()
         wiki_search = f_wiki_search.result()
         wikidata = f_wikidata.result()
         gbif_match = f_gbif.result()
         inat_data = f_inat.result()
         commons = f_commons.result()
-        google_hits = f_google.result()
 
     # Best Wikipedia entry (skipping disambiguation AND non-plant pages like movies/cars named Rose/Lotus!)
     best_wiki: dict[str, Any] | None = None
@@ -606,6 +652,10 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
             seen.add(url)
             candidates.append({"url": url, "source": source, "score": score})
 
+    for gi in google_img_hits:
+        push_photo(gi.get("url"), "Google Images", 100, gi.get("title", ""))
+        push_photo(gi.get("thumb"), "Google Images", 96, gi.get("title", ""))
+
     if best_wiki:
         th = (best_wiki.get("thumbnail") or {}).get("source")
         og = (best_wiki.get("originalimage") or {}).get("source")
@@ -675,6 +725,8 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
     if not desc and wikidata:
         sr = (wikidata.get("search") or [{}])[0]
         desc = sr.get("description") or ""
+    if not desc and google_hits:
+        desc = google_hits[0].get("snippet") or ""
     if not desc:
         desc = f"{common_name} ({sci_name}) is documented in global botanical databases."
 
@@ -706,23 +758,31 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
     )
     google_url = f"https://www.google.com/search?q={quote(f'{common_name} {sci_name} plant care')}"
     google_img_url = f"https://www.google.com/search?tbm=isch&q={quote(f'{common_name} {sci_name} flower')}"
+    google_lens_url = "https://lens.google.com/"
 
     sources = [
         {"label": "Google Search", "url": google_url},
         {"label": "Google Images", "url": google_img_url},
-        {"label": "Wikipedia", "url": wiki_url},
-        {
-            "label": "iNaturalist",
-            "url": f"https://www.inaturalist.org/taxa/{inat_id}" if inat_id else f"https://www.inaturalist.org/search?q={quote(resolved)}",
-        },
-        {
-            "label": "GBIF",
-            "url": f"https://www.gbif.org/species/{taxon_key}" if taxon_key else f"https://www.gbif.org/species/search?q={quote(resolved)}",
-        },
-        {"label": "Kew POWO", "url": f"https://powo.science.kew.org/?q={quote(sci_name)}"},
+        {"label": "Google Lens", "url": google_lens_url},
     ]
-    for gh in google_hits[:2]:
-        sources.append({"label": gh["label"], "url": gh["url"]})
+    for gh in google_hits[:3]:
+        sources.append({"label": gh["label"][:42], "url": gh["url"]})
+    sources.extend(
+        [
+            {"label": "Wikipedia", "url": wiki_url},
+            {
+                "label": "iNaturalist",
+                "url": f"https://www.inaturalist.org/taxa/{inat_id}" if inat_id else f"https://www.inaturalist.org/search?q={quote(resolved)}",
+            },
+            {
+                "label": "GBIF",
+                "url": f"https://www.gbif.org/species/{taxon_key}" if taxon_key else f"https://www.gbif.org/species/search?q={quote(resolved)}",
+            },
+            {"label": "Kew POWO", "url": f"https://powo.science.kew.org/?q={quote(sci_name)}"},
+        ]
+    )
+
+    search_mode = "Google Custom Search" if google_hits else "Google Direct + Botanical DB"
 
     conservation_raw = ((inat_taxon or {}).get("conservation_status") or {}).get("status_name")
     conservation = conservation_raw.replace("_", " ").title() if conservation_raw else ("Threatened" if (inat_taxon or {}).get("threatened") else "Not Listed / Common")
@@ -761,8 +821,13 @@ def research_plant_and_photos(raw_query: str) -> dict[str, Any]:
         "photoCandidates": candidates,
         "photoSource": candidates[0]["source"] if candidates else None,
         "rawQuery": original,
+        "googleResults": google_hits,
         "liveResearch": {
             "query": sci_name,
+            "searchEngine": "Google",
+            "searchEngineMode": search_mode,
+            "googleUrls": {"web": google_url, "images": google_img_url, "lens": google_lens_url},
+            "googleResults": google_hits,
             "updatedAt": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
             "onlineSources": sum([bool(best_wiki), bool(taxon_key), bool(inat_id), bool(papers), bool(sightings), bool(google_hits)]),
             "gbifCount": (gbif_occ or {}).get("count") if isinstance(gbif_occ, dict) else None,
@@ -787,8 +852,9 @@ def api_health() -> Response:
         {
             "status": "ok",
             "app": "Your Planty (Python Server)",
+            "searchEngine": "Google (Custom Search + Gemini Grounding)",
             "hasServerApiKey": bool(resolve_api_key()),
-        "primaryVision": "gemini",
+            "primaryVision": "gemini",
             "hasGoogleCSE": bool(os.getenv("GOOGLE_CSE_API_KEY") and os.getenv("GOOGLE_CSE_CX")),
             "aliasesCount": len(FLOWER_ALIASES),
         }
@@ -800,7 +866,9 @@ def api_research() -> Response:
     q = (request.args.get("q") or "").strip()
     if not q:
         return jsonify({"error": "Missing query parameter ?q="}), 400
-    return jsonify(research_plant_and_photos(q))
+    cse_key = request.headers.get("X-Google-CSE-Key")
+    cse_cx = request.headers.get("X-Google-CSE-CX")
+    return jsonify(research_plant_and_photos(q, cse_key=cse_key, cse_cx=cse_cx))
 
 
 @app.route("/api/identify", methods=["POST"])
@@ -809,7 +877,10 @@ def api_identify() -> Response:
     image_data_url = body.get("image") or ""
     lang = body.get("lang") or "English"
     api_key = resolve_api_key(body.get("apiKey"))
+    gemini_model = body.get("geminiModel") or "gemini-2.5-flash"
     grok_model = body.get("grokModel") or "grok-4.7"
+    cse_key = body.get("cseKey")
+    cse_cx = body.get("cseCx")
 
     if not image_data_url:
         return jsonify({"error": "Missing image data URL"}), 400
@@ -842,15 +913,24 @@ def api_identify() -> Response:
             '  "nurtureSteps": ["step 1", "step 2", "step 3", "step 4"]\n'
             "}"
         )
-        res = call_ai_provider(prompt, api_key, compact_url, use_google_grounding=True, grok_model=grok_model)
+        res = call_ai_provider(prompt, api_key, compact_url, use_google_grounding=True, grok_model=grok_model, gemini_model=gemini_model)
         if res["text"]:
             parsed = extract_json_object(res["text"])
             if parsed and (parsed.get("commonName") or parsed.get("scientificName")):
-                # Enrich with live internet research & verified Google/Wikipedia/iNaturalist links!
-                enriched = research_plant_and_photos(parsed.get("scientificName") or parsed.get("commonName"))
+                # Enrich with live Google Search + botanical registries!
+                enriched = research_plant_and_photos(
+                    parsed.get("scientificName") or parsed.get("commonName"),
+                    cse_key=cse_key,
+                    cse_cx=cse_cx,
+                )
                 parsed["liveResearch"] = enriched.get("liveResearch")
                 if res["groundingLinks"]:
-                    parsed["liveResearch"]["sources"] = res["groundingLinks"] + parsed["liveResearch"]["sources"]
+                    parsed["googleResults"] = (res["groundingLinks"] + (enriched.get("googleResults") or []))[:8]
+                    parsed["liveResearch"]["googleResults"] = parsed["googleResults"]
+                    parsed["liveResearch"]["searchEngineMode"] = "Gemini Google Grounding"
+                    parsed["liveResearch"]["sources"] = [
+                        {"label": gl["label"][:42], "url": gl["url"]} for gl in res["groundingLinks"][:3]
+                    ] + parsed["liveResearch"]["sources"]
                 parsed["uploadedPhoto"] = compact_url
                 parsed["photoSource"] = f"Python AI ({res['model']})"
                 return jsonify(parsed)
@@ -894,12 +974,15 @@ def api_ask() -> Response:
     plant = body.get("plant") or {}
     lang = body.get("lang") or "English"
     api_key = resolve_api_key(body.get("apiKey"))
+    gemini_model = body.get("geminiModel") or "gemini-2.5-flash"
     grok_model = body.get("grokModel") or "grok-4.7"
+    cse_key = body.get("cseKey")
+    cse_cx = body.get("cseCx")
 
     if not question:
         return jsonify({"error": "Empty question"}), 400
 
-    live = research_plant_and_photos(plant.get("scientificName") or plant.get("commonName") or question)
+    live = research_plant_and_photos(plant.get("scientificName") or plant.get("commonName") or question, cse_key=cse_key, cse_cx=cse_cx)
     if api_key:
         prompt = (
             f"Plant: {plant.get('commonName', live['commonName'])} ({plant.get('scientificName', live['scientificName'])})\n"
@@ -908,7 +991,7 @@ def api_ask() -> Response:
             f"User Question: {question}\n"
             f"Answer clearly in 2–4 concise spoken-friendly sentences in {lang} (no markdown)."
         )
-        res = call_ai_provider(prompt, api_key, None, use_google_grounding=True, grok_model=grok_model)
+        res = call_ai_provider(prompt, api_key, None, use_google_grounding=True, grok_model=grok_model, gemini_model=gemini_model)
         if res["text"]:
             srcs = res["groundingLinks"] or (live.get("liveResearch") or {}).get("sources", [])[:3]
             return jsonify({"text": res["text"], "sources": srcs})

@@ -51,7 +51,7 @@
 
   const UI_STRINGS = {
     en: {
-      searchPlaceholder: 'Search any plant (Monstera, Lotus, Neem, Rose, Baobab)...',
+      searchPlaceholder: 'Search on Google (Rose, Lotus, Kadupul, Neem)...',
       lookupBtn: 'Search',
       scannerTitle: 'Plant Scanner',
       dropTitle: 'Upload or drop a plant photo',
@@ -83,7 +83,7 @@
       captureBtn: 'Capture & Identify Plant',
     },
     hi: {
-      searchPlaceholder: 'कोई भी पौधा खोजें (तुलसी, नीम, कमल, गुलाब)...',
+      searchPlaceholder: 'Google पर खोजें (तुलसी, नीम, कमल, गुलाब)...',
       lookupBtn: 'खोजें',
       scannerTitle: 'पौधा स्कैनर',
       dropTitle: 'पौधे की फोटो अपलोड करें',
@@ -115,7 +115,7 @@
       captureBtn: 'फोटो लें और पहचानें',
     },
     es: {
-      searchPlaceholder: 'Busca cualquier planta (Monstera, Loto, Rosa)...',
+      searchPlaceholder: 'Buscar en Google (Rosa, Loto, Monstera)...',
       lookupBtn: 'Buscar',
       scannerTitle: 'Escáner',
       dropTitle: 'Sube una foto de la planta',
@@ -147,7 +147,7 @@
       captureBtn: 'Capturar y Reconocer',
     },
     fr: {
-      searchPlaceholder: 'Cherchez une plante (Monstera, Lotus, Rose)...',
+      searchPlaceholder: 'Rechercher sur Google (Rose, Lotus, Monstera)...',
       lookupBtn: 'Chercher',
       scannerTitle: 'Scanner',
       dropTitle: 'Importer une photo de plante',
