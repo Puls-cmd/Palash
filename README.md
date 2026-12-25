@@ -1,6 +1,6 @@
 # Your Planty
 
-> **Android APK Download:** **[`Your-Planty.apk` (direct file in repo)](./Your-Planty.apk)** | **[GitHub Releases](../../releases/tag/v1.0-apk)** | **[Live Web App](https://puls-cmd.github.io/Your-Planty/)**
+> **Android APK Download:** **[`Your-Planty.apk` (direct file in repo)](./Your-Planty.apk)** | **[GitHub Releases](../../releases/tag/v1.0-apk)** | **[Live Web App](https://puls-cmd.github.io/Your-Planty/)** | **[Pitch Presentation](https://puls-cmd.github.io/Your-Planty/presentation.html)**
 
 A fast, lightweight **2D** plant identification, real-photography, health diagnosis, care & safety guide, and multilingual talking AI web app, Python server (`python-app/`), and Android APK (`Your-Planty.apk`) — optimized for low-budget phones.
 

@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Planty — Competition Pitch Presentation</title>
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #120a07;
+      --surface: #1c110d;
+      --card: #24150f;
+      --border: #4a2c1f;
+      --amber: #ff9f2e;
+      --gold: #ffd166;
+      --coral: #ff5e3a;
+      --green: #8be04e;
+      --text: #fff4e8;
+      --muted: #c8a892;
+      --dim: #9e7d67;
+      --head: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif;
+      --body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'IBM Plex Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: var(--body);
+      height: 100%;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Fixed minimal deck header */
+    .deck-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 20;
+    }
+    .deck-brand { display: flex; align-items: center; gap: 10px; font-family: var(--head); font-size: 0.95rem; font-weight: 700; }
+    .deck-brand img { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); }
+    .accent { color: var(--amber); }
+    .deck-controls { display: flex; align-items: center; gap: 8px; }
+    .ctrl-btn {
+      background: #2b1a12;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .ctrl-btn:hover { border-color: var(--amber); color: var(--gold); }
+    .ctrl-btn.primary { background: var(--amber); color: #160c07; border-color: var(--amber); }
+    .slide-counter { font-family: var(--mono); font-size: 0.78rem; color: var(--gold); min-width: 56px; text-align: center; }
+
+    /* Progress bar */
+    .progress-track { position: fixed; top: 52px; left: 0; right: 0; height: 3px; background: #26160f; z-index: 21; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--green)); width: 10%; transition: width 0.25s ease; }
+
+    /* Stage & Slide */
+    .stage {
+      position: fixed;
+      inset: 55px 0 46px 0;
+      display: grid;
+      place-items: center;
+      padding: 18px 24px;
+      overflow-y: auto;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1180px;
+      min-height: min(640px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 40px 48px;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .slide.active { display: flex; }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-family: var(--head);
+      font-size: clamp(2.1rem, 4.4vw, 3.6rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      font-family: var(--head);
+      font-size: clamp(1.55rem, 2.8vw, 2.3rem);
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+    }
+    .lead { font-size: 1.08rem; line-height: 1.6; color: var(--muted); max-width: 780px; }
+
+    /* Layouts */
+    .hero-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 20px;
+    }
+    .hero-top { display: flex; align-items: center; gap: 20px; }
+    .hero-logo { width: 92px; height: 92px; border-radius: 22px; border: 2px solid var(--amber); background: #18100c; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--gold);
+    }
+    .pill.green { border-color: var(--green); color: var(--green); background: #1a2414; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: center; }
+    .grid-2-wide { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 22px; align-items: center; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .box.green { border-color: var(--green); background: #1a2314; }
+    .box.amber { border-color: var(--amber); background: #2c1910; }
+    .box h3 { font-family: var(--head); font-size: 1.05rem; margin-bottom: 8px; color: var(--gold); }
+    .box.green h3 { color: var(--green); }
+    .box p, .box li { font-size: 0.92rem; line-height: 1.55; color: var(--muted); }
+    .box strong { color: var(--text); }
+
+    .stat-num {
+      font-family: var(--head);
+      font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+      font-weight: 800;
+      color: var(--amber);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .stat-num.green { color: var(--green); }
+    .stat-label { font-family: var(--mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+    .stat-desc { font-size: 0.84rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+
+    .clean-list { list-style: none; display: flex; flex-direction: column; gap: 11px; }
+    .clean-list li {
+      position: relative;
+      padding-left: 18px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .clean-list li::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 9px;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .clean-list li strong { color: var(--text); }
+
+    .shot-frame {
+      background: #120a07;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px;
+      overflow: hidden;
+    }
+    .shot-frame img { width: 100%; max-height: 390px; object-fit: contain; display: block; border-radius: 8px; }
+    .shot-caption { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); text-align: center; margin-top: 7px; }
+
+    .slide-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #351f15;
+      padding-top: 12px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--dim);
+    }
+
+    .arch-svg { width: 100%; height: auto; display: block; }
+
+    .tag-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .flower-tag {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: #170e0a;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .flower-tag span { color: var(--gold); }
+
+    .link-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-decoration: none;
+      background: var(--card);
+      border: 1px solid var(--amber);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: var(--text);
+    }
+    .link-box small { font-family: var(--mono); font-size: 0.7rem; color: var(--amber); text-transform: uppercase; letter-spacing: 0.08em; }
+    .link-box strong { font-size: 0.92rem; word-break: break-all; }
+
+    /* Bottom dots & speaker notes */
+    .deck-footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 46px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 20;
+    }
+    .dots { display: flex; gap: 7px; align-items: center; }
+    .dot {
+      width: 9px; height: 9px;
+      border-radius: 999px;
+      border: none;
+      background: #4e2f21;
+      cursor: pointer;
+      transition: width 0.2s, background 0.2s;
+    }
+    .dot.active { width: 24px; background: var(--amber); }
+    .hint { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); }
+
+    .notes-drawer {
+      position: fixed;
+      bottom: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(920px, calc(100% - 28px));
+      background: #140b08;
+      border: 1px solid var(--amber);
+      border-radius: 12px;
+      padding: 14px 18px;
+      z-index: 30;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    .notes-drawer.hidden { display: none; }
+    .notes-drawer strong { color: var(--amber); font-family: var(--mono); font-size: 0.74rem; text-transform: uppercase; display: block; margin-bottom: 4px; }
+
+    @media (max-width: 860px) {
+      .slide { padding: 24px 20px; min-height: auto; }
+      .grid-2, .grid-2-wide, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .hero-top { flex-direction: column; align-items: flex-start; }
+      .hint { display: none; }
+    }
+
+    /* Clean Print-to-PDF (16:9 landscape, one slide per page!) */
+    @page { size: landscape; margin: 0.3in; }
+    @media print {
+      html, body { overflow: visible; height: auto; background: #120a07; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .deck-bar, .progress-track, .deck-footer, .notes-drawer { display: none !important; }
+      .stage { position: static; padding: 0; display: block; }
+      .slide {
+        display: flex !important;
+        page-break-after: always;
+        break-after: page;
+        max-width: 100%;
+        min-height: 6.8in;
+        margin-bottom: 0;
+        border-radius: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="deck-bar">
+    <div class="deck-brand">
+      <img src="icon-192.png" alt="Your Planty logo" />
+      <span>Your <span class="accent">Planty</span> · Pitch Deck</span>
+    </div>
+    <div class="deck-controls">
+      <button class="ctrl-btn" id="notes-btn" type="button" title="Toggle Speaker Notes (S)">Notes</button>
+      <button class="ctrl-btn" id="print-btn" type="button" title="Print or Save as PDF">Save PDF</button>
+      <button class="ctrl-btn" id="fs-btn" type="button" title="Fullscreen (F)">Fullscreen</button>
+      <button class="ctrl-btn" id="prev-btn" type="button">Prev</button>
+      <span class="slide-counter" id="slide-counter">1 / 10</span>
+      <button class="ctrl-btn primary" id="next-btn" type="button">Next</button>
+    </div>
+  </header>
+
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <main class="stage" id="stage">
+    <!-- Slide 1: Title -->
+    <section class="slide active" data-notes="Introduce yourself and open strong: Your Planty is a fast, lightweight plant vision, real-photography, care, and 42-language talking AI app built for everyday gardeners and low-budget Android phones.">
+      <div class="hero-center">
+        <div class="hero-top">
+          <img class="hero-logo" src="icon-192.png" alt="Your Planty logo" />
+          <div>
+            <div class="eyebrow">Competition Pitch Presentation</div>
+            <h1>Your <span class="accent">Planty</span></h1>
+          </div>
+        </div>
+        <p class="lead">
+          Instant plant identification, verified real-world photography, health diagnosis, pet &amp; child safety alerts, live botanical research, and a <strong>42-language Talking AI</strong> — all in a fast <strong>~4 MB Android app &amp; web platform</strong> built for low-budget phones.
+        </p>
+        <div class="badge-row">
+          <span class="pill green">Android APK · 3.99 MB</span>
+          <span class="pill">Web App &amp; PWA</span>
+          <span class="pill">Python Flask Backend</span>
+          <span class="pill">42 Spoken Languages</span>
+          <span class="pill">Google Grounded + Zero-Key Lens</span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>puls-cmd.github.io/Your-Planty</span>
+        <span>Press → or Space to advance</span>
+      </div>
+    </section>
+
+    <!-- Slide 2: The Problem -->
+    <section class="slide" data-notes="Frame four real-world pains judges immediately recognize: misnamed rare/regional flowers, preventable plant deaths, pet/child poisoning risks, and laggy heavy apps on budget phones.">
+      <div>
+        <div class="eyebrow">01 · The Problem</div>
+        <h2>Why Existing Plant Apps Fall Short</h2>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <h3>Misidentified &amp; Missing Rare Flowers</h3>
+          <p>Rare cultivars like <strong>Middlemist's Red</strong> and regional names like <strong>Gudhal</strong>, <strong>Mogra</strong>, or <strong>Parijat</strong> break naive lookup tools — often returning broken images or unrelated Wikipedia pages (even animals!).</p>
+        </div>
+        <div class="box">
+          <h3>Hidden Safety &amp; Care Risks</h3>
+          <p>Owners accidentally overwater, place shade plants in harsh sun, or keep toxic species (like Peace Lily or Oleander) within reach of <strong>cats, dogs, and young children</strong>.</p>
+        </div>
+        <div class="box">
+          <h3>Language Barriers</h3>
+          <p>Most botanical apps only speak English. Millions of gardeners and farmers prefer listening to care steps in <strong>Hindi, Tamil, Marathi, Spanish, Arabic, or Bengali</strong>.</p>
+        </div>
+        <div class="box">
+          <h3>Heavy, Slow &amp; Paywalled Apps</h3>
+          <p>Bloated 3D viewers and strict subscription walls leave users on <strong>low-budget Android phones</strong> with lagging screens or locked results when they need quick answers.</p>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Your Planty · Problem Statement</span>
+        <span>02 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 3: Solution & Home Overview -->
+    <section class="slide" data-notes="Walk through the actual live app screenshot: fixed solid top bar, real Red Rose photo hero with 95% health ring, 4 clean tabs (Overview, Care, Google, Talking AI), and instant real-photo specimens.">
+      <div>
+        <div class="eyebrow">02 · The Solution</div>
+        <h2>Meet Your Planty — Simple, Fast, Complete</h2>
+      </div>
+      <div class="grid-2-wide">
+        <div class="shot-frame">
+          <img src="screenshots/home-overview.png" alt="Your Planty Home Overview screenshot" />
+          <div class="shot-caption">Actual app screenshot — Red Rose hero card, health ring, scanner &amp; tabs</div>
+        </div>
+        <ul class="clean-list">
+          <li><strong>Pure 2D High-Contrast UI:</strong> Solid fixed top bar, amber/obsidian palette, zero WebGL lag, zero blur overhead.</li>
+          <li><strong>Instant Real Photography:</strong> Shows verified photos for both everyday houseplants and rare blooms — never fake placeholders.</li>
+          <li><strong>Health Score &amp; Diagnosis:</strong> Visual ring score plus pixel chlorophyll/yellowing/browning scan in milliseconds.</li>
+          <li><strong>One Tap to Everything:</strong> Clean 4-tab layout — <strong>Overview</strong>, <strong>Care</strong>, <strong>Google</strong>, and <strong>Talking AI</strong>.</li>
+        </ul>
+      </div>
+      <div class="slide-foot">
+        <span>Your Planty · Product Overview</span>
+        <span>03 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 4: Scanner & Zero-Key Google Lens -->
+    <section class="slide" data-notes="Highlight the dual recognition advantage: users with a free Gemini AQ./AIza key get direct AI vision + Google Search Grounding inside the app; users with NO key still get instant Google Lens handoff via native Android Share Sheet plus instant return lookup.">
+      <div>
+        <div class="eyebrow">03 · Dual Plant Recognition</div>
+        <h2>Scan With AI Vision — Or Zero-Key Google Lens</h2>
+      </div>
+      <div class="grid-2">
+        <div class="shot-frame">
+          <img src="screenshots/plant-scanner-sidebar.png" alt="Plant Scanner sidebar screenshot" />
+          <div class="shot-caption">Upload, Live Camera, AI Identify &amp; Google Lens Scan (No Key)</div>
+        </div>
+        <div class="shot-frame">
+          <img src="screenshots/google-lens-modal.png" alt="Zero-key Google Lens modal screenshot" />
+          <div class="shot-caption">Native Android Share to Lens + paste-back full report loader</div>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="box amber">
+          <h3>Gemini Vision (AQ. / AIza)</h3>
+          <p>Auto-detects new <strong>AQ.</strong> auth keys &amp; legacy <strong>AIza</strong> keys via <code>x-goog-api-key</code> header with live Google Search Grounding.</p>
+        </div>
+        <div class="box green">
+          <h3>Zero-Key Google Lens</h3>
+          <p>Native Capacitor <code>Share</code> &amp; <code>Filesystem</code> plugins hand photos straight to Google Lens on Android with no API key required.</p>
+        </div>
+        <div class="box">
+          <h3>Local Health Scan</h3>
+          <p>Measures green chlorophyll, chlorosis, and necrosis locally on an 800px compressed JPEG in milliseconds — even offline.</p>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Your Planty · Visual Recognition Stack</span>
+        <span>04 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 5: Real-Time Search Engine Architecture -->
+    <section class="slide" data-notes="Explain how every search stays honest, verified, and fast: official Google Search Grounding/CSE runs alongside Wikipedia, Wikidata, iNaturalist (strictly filtered to Plantae), GBIF (both species match and full-text vernacular search), Wikimedia Commons, and OpenAlex research papers.">
+      <div>
+        <div class="eyebrow">04 · Live Search Engine</div>
+        <h2>Real-Time Multi-Source Botanical Research</h2>
+      </div>
+      <svg class="arch-svg" viewBox="0 0 1060 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Your Planty live search architecture diagram">
+        <rect x="0" y="0" width="1060" height="320" rx="16" fill="#170e0a" stroke="#4a2c1f" />
+        <!-- Input -->
+        <rect x="28" y="114" width="180" height="92" rx="12" fill="#2b1910" stroke="#ff9f2e" stroke-width="2" />
+        <text x="118" y="148" fill="#ffd166" font-family="Sora, sans-serif" font-size="14" font-weight="700" text-anchor="middle">USER QUERY</text>
+        <text x="118" y="170" fill="#fff4e8" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">Text / Voice / Photo</text>
+        <text x="118" y="188" fill="#c8a892" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="middle">Smart-quote normalized</text>
+
+        <!-- Arrows -->
+        <line x1="208" y1="160" x2="258" y2="160" stroke="#ff9f2e" stroke-width="2" />
+
+        <!-- Alias & Cultivar Engine -->
+        <rect x="258" y="96" width="196" height="128" rx="12" fill="#24150f" stroke="#8be04e" stroke-width="2" />
+        <text x="356" y="130" fill="#8be04e" font-family="Sora, sans-serif" font-size="13" font-weight="700" text-anchor="middle">RESOLVER ENGINE</text>
+        <text x="356" y="154" fill="#fff4e8" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">113 Flower &amp; Regional Aliases</text>
+        <text x="356" y="174" fill="#fff4e8" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">6 Rare Cultivar Profiles</text>
+        <text x="356" y="196" fill="#c8a892" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="middle">Botanical &amp; Plantae filters</text>
+
+        <!-- Branch lines -->
+        <line x1="454" y1="125" x2="516" y2="62" stroke="#ffd166" stroke-width="2" />
+        <line x1="454" y1="160" x2="516" y2="160" stroke="#ff9f2e" stroke-width="2" />
+        <line x1="454" y1="195" x2="516" y2="258" stroke="#8be04e" stroke-width="2" />
+
+        <!-- Source Tier 1 -->
+        <rect x="516" y="24" width="268" height="76" rx="11" fill="#2c1910" stroke="#ffd166" />
+        <text x="650" y="52" fill="#ffd166" font-family="Sora, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Google Search Grounding / CSE</text>
+        <text x="650" y="72" fill="#c8a892" font-family="Inter, sans-serif" font-size="11.5" text-anchor="middle">In-app snippets, web queries &amp; Google Images</text>
+        <text x="650" y="88" fill="#9e7d67" font-family="IBM Plex Mono, monospace" font-size="9.5" text-anchor="middle">groundingSupports -&gt; citation snippets</text>
+
+        <!-- Source Tier 2 -->
+        <rect x="516" y="122" width="268" height="76" rx="11" fill="#24150f" stroke="#ff9f2e" />
+        <text x="650" y="150" fill="#ff9f2e" font-family="Sora, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Wikipedia · Wikidata · Commons</text>
+        <text x="650" y="170" fill="#c8a892" font-family="Inter, sans-serif" font-size="11.5" text-anchor="middle">Verified botanical summaries &amp; real bitmaps</text>
+        <text x="650" y="186" fill="#9e7d67" font-family="IBM Plex Mono, monospace" font-size="9.5" text-anchor="middle">Staggered requests avoid HTTP 429</text>
+
+        <!-- Source Tier 3 -->
+        <rect x="516" y="220" width="268" height="76" rx="11" fill="#1a2414" stroke="#8be04e" />
+        <text x="650" y="248" fill="#8be04e" font-family="Sora, sans-serif" font-size="13" font-weight="700" text-anchor="middle">GBIF · iNaturalist · OpenAlex</text>
+        <text x="650" y="268" fill="#c8a892" font-family="Inter, sans-serif" font-size="11.5" text-anchor="middle">Taxonomy, wild sightings &amp; peer-reviewed papers</text>
+        <text x="650" y="284" fill="#9e7d67" font-family="IBM Plex Mono, monospace" font-size="9.5" text-anchor="middle">highertaxonKey=6 &amp; Plantae-only filter</text>
+
+        <!-- Merge lines -->
+        <line x1="784" y1="62" x2="836" y2="140" stroke="#ffd166" stroke-width="2" />
+        <line x1="784" y1="160" x2="836" y2="160" stroke="#ff9f2e" stroke-width="2" />
+        <line x1="784" y1="258" x2="836" y2="180" stroke="#8be04e" stroke-width="2" />
+
+        <!-- Output -->
+        <rect x="836" y="96" width="196" height="128" rx="12" fill="#24150f" stroke="#ff9f2e" stroke-width="2" />
+        <text x="934" y="130" fill="#ffd166" font-family="Sora, sans-serif" font-size="13" font-weight="700" text-anchor="middle">IN-APP REPORT</text>
+        <text x="934" y="154" fill="#fff4e8" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">Real Photo &amp; Lightbox</text>
+        <text x="934" y="174" fill="#fff4e8" font-family="Inter, sans-serif" font-size="12" text-anchor="middle">Care, Safety &amp; Sources</text>
+        <text x="934" y="196" fill="#8be04e" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="middle">Live RAG -&gt; Talking AI</text>
+      </svg>
+      <div class="slide-foot">
+        <span>Zero HTML scraping · Official APIs only · Works with or without API keys</span>
+        <span>05 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 6: Rare & Regional Flowers Solved -->
+    <section class="slide" data-notes="Judges love concrete bug-fix stories! Share how testing Middlemist's Red revealed 5 real API edge cases — including iNaturalist returning an Oriental Whipsnake for Jade Vine — and how we fixed them all permanently.">
+      <div>
+        <div class="eyebrow">05 · Accuracy Deep Dive</div>
+        <h2>Conquering Rare Cultivars &amp; Regional Names</h2>
+      </div>
+      <div class="grid-2">
+        <div class="box amber">
+          <h3>Case Study: Middlemist's Red</h3>
+          <ul class="clean-list">
+            <li>Only <strong>two widely known surviving specimens</strong> on Earth (London &amp; New Zealand).</li>
+            <li>Previously returned Wikipedia <code>404</code> and GBIF <code>KINGDOM: Plantae</code>.</li>
+            <li>Now resolves straight to <strong><em>Camellia japonica</em> 'Middlemist's Red'</strong> (<em>Theaceae</em>) with verified camellia photos, origin, acidic soil mix, and pet safety — even with <strong>zero API key</strong>.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>5 Real-World Bugs We Caught &amp; Fixed</h3>
+          <ul class="clean-list">
+            <li><strong>Smart Quotes:</strong> Mobile <code>’</code> normalized to <code>'</code>.</li>
+            <li><strong>Cultivar Stripping:</strong> Properly strips <code>'Middlemist's Red'</code> → <code>Camellia japonica</code>.</li>
+            <li><strong>GBIF Vernacular Search:</strong> Added <code>/species/search?highertaxonKey=6</code>.</li>
+            <li><strong>Animal False Hits:</strong> Filtered out <em>Oriental Whipsnake</em> returned for "Jade Vine".</li>
+            <li><strong>Rate Limits:</strong> Staggered startup photos (2 at a time) to stop HTTP 429.</li>
+          </ul>
+        </div>
+      </div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:4px;">Examples Supported Out of the Box (113 Aliases)</div>
+        <div class="tag-grid">
+          <span class="flower-tag">Middlemist's Red <span>· Camellia japonica</span></span>
+          <span class="flower-tag">Jade Vine <span>· Strongylodon macrobotrys</span></span>
+          <span class="flower-tag">Chocolate Cosmos <span>· Cosmos atrosanguineus</span></span>
+          <span class="flower-tag">Franklin Tree <span>· Franklinia alatamaha</span></span>
+          <span class="flower-tag">Kadupul <span>· Epiphyllum oxypetalum</span></span>
+          <span class="flower-tag">Gudhal <span>· Hibiscus rosa-sinensis</span></span>
+          <span class="flower-tag">Mogra <span>· Jasminum sambac</span></span>
+          <span class="flower-tag">Parijat <span>· Nyctanthes arbor-tristis</span></span>
+          <span class="flower-tag">Aparajita <span>· Clitoria ternatea</span></span>
+          <span class="flower-tag">Palash <span>· Butea monosperma</span></span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Your Planty · Verified Accuracy Engineering</span>
+        <span>06 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 7: 42-Language Talking AI & Care/Safety -->
+    <section class="slide" data-notes="Highlight inclusivity: 42 languages including Indian regional languages (Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Urdu) and global languages, using native Android TTS/STT in the APK.">
+      <div>
+        <div class="eyebrow">06 · Accessibility &amp; Safety</div>
+        <h2>42-Language Talking AI &amp; Complete Plant Care</h2>
+      </div>
+      <div class="grid-3">
+        <div class="box green">
+          <h3>Pet &amp; Child Safety</h3>
+          <p>Instant <strong>SAFE / CAUTION</strong> toxicity banner explaining risks (like calcium oxalates in Peace Lily &amp; Monstera or thorns on Rose canes) before anyone touches the plant.</p>
+        </div>
+        <div class="box">
+          <h3>Actionable Care Blueprint</h3>
+          <p>Watering frequency, sunlight hours, ideal soil pH/substrate mix, temperature &amp; humidity range, plus a 4-step practical nurture checklist.</p>
+        </div>
+        <div class="box amber">
+          <h3>Live-Grounded Talking AI</h3>
+          <p>Ask by voice or text — answers are grounded in live Wikipedia, OpenAlex &amp; Google snippets with clickable source chips attached to chat bubbles.</p>
+        </div>
+      </div>
+      <div class="box">
+        <h3>42 Supported Languages (Native Android Voice + Web Speech Fallback)</h3>
+        <div class="tag-grid">
+          <span class="flower-tag">English</span><span class="flower-tag">हिन्दी (Hindi)</span><span class="flower-tag">বাংলা (Bengali)</span>
+          <span class="flower-tag">मराठी (Marathi)</span><span class="flower-tag">தமிழ் (Tamil)</span><span class="flower-tag">తెలుగు (Telugu)</span>
+          <span class="flower-tag">ગુજરાતી (Gujarati)</span><span class="flower-tag">ಕನ್ನಡ (Kannada)</span><span class="flower-tag">മലയാളം (Malayalam)</span>
+          <span class="flower-tag">ਪੰਜਾਬੀ (Punjabi)</span><span class="flower-tag">اردو (Urdu)</span><span class="flower-tag">Español</span>
+          <span class="flower-tag">Français</span><span class="flower-tag">Deutsch</span><span class="flower-tag">العربية (Arabic)</span>
+          <span class="flower-tag">日本語</span><span class="flower-tag">中文</span><span class="flower-tag">한국어</span>
+          <span class="flower-tag">Português</span><span class="flower-tag">Русский</span><span class="flower-tag">+ 22 more</span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Your Planty · Native @capacitor-community/text-to-speech &amp; speech-recognition</span>
+        <span>07 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 8: Engineering & Architecture -->
+    <section class="slide" data-notes="Emphasize real engineering discipline: removed heavy Three.js/WebGL to optimize for low-RAM Android phones, added automatic CI builds on GitHub Actions, Python Flask companion backend, and Capacitor 6 APK packaging.">
+      <div>
+        <div class="eyebrow">07 · Technical Architecture</div>
+        <h2>Engineered for Speed on Low-Budget Phones</h2>
+      </div>
+      <div class="shot-frame" style="padding:12px;">
+        <img src="screenshots/top-navigation-bar.png" alt="Solid fixed top navigation bar" style="max-height:76px;" />
+      </div>
+      <div class="grid-3">
+        <div class="box">
+          <h3>Web App &amp; PWA</h3>
+          <ul class="clean-list">
+            <li>Zero-dependency HTML/CSS/JS — no heavy bundler lag.</li>
+            <li>Pure 2D solid cards (zero WebGL / GPU blur).</li>
+            <li>Network-first service worker (<code>your-planty-v18</code>).</li>
+            <li>Auto-compresses photos to <strong>800px JPEG</strong>.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>Android APK (Capacitor 6)</h3>
+          <ul class="clean-list">
+            <li>Always-online shell loading live GitHub Pages.</li>
+            <li>Native Camera, TTS, Speech Recognition &amp; Share.</li>
+            <li><code>CapacitorHttp</code> bypasses WebView CORS cleanly.</li>
+            <li>Built automatically via GitHub Actions CI.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>Python Flask Backend</h3>
+          <ul class="clean-list">
+            <li>Zero-CORS server in <code>python-app/app.py</code>.</li>
+            <li>Pillow compression + pixel health scoring.</li>
+            <li>Allowlisted <code>/api/image-proxy</code> against SSRF.</li>
+            <li><code>Dockerfile</code>, <code>render.yaml</code> &amp; <code>Procfile</code> ready.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>3 Automated GitHub Actions Workflows · Zero Hardcoded Private API Keys</span>
+        <span>08 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 9: Metrics & Live Demo -->
+    <section class="slide" data-notes="Anchor the pitch in verified repository facts — every single number here comes directly from the codebase and GitHub Actions build artifacts. Invite judges to open the live link or install the 3.99 MB APK right now!">
+      <div>
+        <div class="eyebrow">08 · By The Numbers &amp; Live Demo</div>
+        <h2>Verified, Open-Source &amp; Ready to Use Today</h2>
+      </div>
+      <div class="grid-4">
+        <div class="box">
+          <div class="stat-num green">42</div>
+          <div class="stat-label">World Languages</div>
+          <div class="stat-desc">UI translation + native voice input/output</div>
+        </div>
+        <div class="box">
+          <div class="stat-num">113</div>
+          <div class="stat-label">Flower &amp; Regional Aliases</div>
+          <div class="stat-desc">Plus 6 curated rare cultivar profiles</div>
+        </div>
+        <div class="box">
+          <div class="stat-num">3.99 MB</div>
+          <div class="stat-label">Android APK Size</div>
+          <div class="stat-desc">Fast install &amp; smooth on low-RAM phones</div>
+        </div>
+        <div class="box">
+          <div class="stat-num green">3 / 3</div>
+          <div class="stat-label">CI Checks Passing</div>
+          <div class="stat-desc">APK build · Python smoke tests · Pages deploy</div>
+        </div>
+      </div>
+      <div class="grid-3">
+        <a class="link-box" href="https://puls-cmd.github.io/Your-Planty/" target="_blank" rel="noopener">
+          <small>Live Web App</small>
+          <strong>puls-cmd.github.io/Your-Planty</strong>
+        </a>
+        <a class="link-box" href="https://github.com/Puls-cmd/Your-Planty" target="_blank" rel="noopener">
+          <small>Source Code on GitHub</small>
+          <strong>github.com/Puls-cmd/Your-Planty</strong>
+        </a>
+        <a class="link-box" href="https://github.com/Puls-cmd/Your-Planty/releases/download/v1.0-apk/Your-Planty.apk" target="_blank" rel="noopener">
+          <small>Direct Android APK</small>
+          <strong>Releases / v1.0-apk / Your-Planty.apk</strong>
+        </a>
+      </div>
+      <div class="slide-foot">
+        <span>All data verified directly from Puls-cmd/Your-Planty</span>
+        <span>09 / 10</span>
+      </div>
+    </section>
+
+    <!-- Slide 10: Roadmap & Q&A -->
+    <section class="slide" data-notes="Close cleanly with realistic next milestones (Pl@ntNet free API option, Play Store API 36 signed AAB + closed testing, offline-bundled iOS App Store build) and invite judge questions!">
+      <div>
+        <div class="eyebrow">09 · What's Next</div>
+        <h2>Roadmap &amp; Thank You</h2>
+      </div>
+      <div class="grid-2">
+        <div class="box">
+          <h3>Upcoming Milestones</h3>
+          <ul class="clean-list">
+            <li><strong>Pl@ntNet Free Botanical Vision:</strong> Optional 500 IDs/day species-specialized camera API right inside the app.</li>
+            <li><strong>Google Play Release:</strong> Signed release <code>.aab</code> targeting Android 16 (API 36), Privacy Policy page, and 14-day closed testing.</li>
+            <li><strong>Apple App Store:</strong> Offline-bundled Capacitor iOS build packaged via macOS/Xcode CI for Guideline 4.2 compliance.</li>
+            <li><strong>Care Reminders &amp; Garden Log:</strong> Local watering schedules and plant recovery history.</li>
+          </ul>
+        </div>
+        <div class="box green" style="display:flex;flex-direction:column;justify-content:center;gap:14px;">
+          <img src="icon-192.png" alt="Your Planty logo" style="width:68px;height:68px;border-radius:16px;border:2px solid var(--green);" />
+          <h2 style="color:var(--text);">Questions?</h2>
+          <p style="color:var(--muted);font-size:1rem;line-height:1.55;">
+            Thank you for watching <strong>Your Planty</strong>.<br />
+            Try searching <em>Middlemist's Red</em>, <em>Kadupul</em>, or <em>Gudhal</em> live — or scan any leaf with zero API key.
+          </p>
+          <div class="badge-row">
+            <span class="pill green">Demo Ready</span>
+            <span class="pill">Open Source</span>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Your Planty · Built by Palash</span>
+        <span>10 / 10</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="notes-drawer hidden" id="notes-drawer">
+    <strong>Speaker Notes (press S to hide)</strong>
+    <span id="notes-text"></span>
+  </div>
+
+  <footer class="deck-footer">
+    <div class="dots" id="dots"></div>
+    <span class="hint">Keys: ← / → / Space navigate · S notes · F fullscreen · Save PDF to export</span>
+  </footer>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const counter = document.getElementById('slide-counter');
+      const progressFill = document.getElementById('progress-fill');
+      const dotsWrap = document.getElementById('dots');
+      const notesDrawer = document.getElementById('notes-drawer');
+      const notesText = document.getElementById('notes-text');
+      let index = 0;
+
+      slides.forEach((_, i) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'dot' + (i === 0 ? ' active' : '');
+        dot.setAttribute('aria-label', `Go to slide ${i + 1}`);
+        dot.addEventListener('click', () => show(i));
+        dotsWrap.appendChild(dot);
+      });
+      const dots = Array.from(dotsWrap.querySelectorAll('.dot'));
+
+      function show(next) {
+        index = Math.max(0, Math.min(slides.length - 1, next));
+        slides.forEach((s, i) => s.classList.toggle('active', i === index));
+        dots.forEach((d, i) => d.classList.toggle('active', i === index));
+        counter.textContent = `${index + 1} / ${slides.length}`;
+        progressFill.style.width = `${((index + 1) / slides.length) * 100}%`;
+        notesText.textContent = slides[index].dataset.notes || '';
+        document.getElementById('stage').scrollTop = 0;
+      }
+
+      document.getElementById('prev-btn').addEventListener('click', () => show(index - 1));
+      document.getElementById('next-btn').addEventListener('click', () => show(index + 1));
+      document.getElementById('notes-btn').addEventListener('click', () => notesDrawer.classList.toggle('hidden'));
+      document.getElementById('print-btn').addEventListener('click', () => window.print());
+      document.getElementById('fs-btn').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(index + 1); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(index - 1); }
+        else if (e.key === 'Home') show(0);
+        else if (e.key === 'End') show(slides.length - 1);
+        else if (e.key.toLowerCase() === 's') notesDrawer.classList.toggle('hidden');
+        else if (e.key.toLowerCase() === 'f') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+          else document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      // Touch swipe navigation on mobile
+      let touchStartX = null;
+      document.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0]?.screenX ?? null; }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        if (touchStartX === null) return;
+        const dx = (e.changedTouches[0]?.screenX ?? touchStartX) - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 55) show(dx < 0 ? index + 1 : index - 1);
+      }, { passive: true });
+
+      show(0);
+    })();
+  </script>
+</body>
+</html>
